@@ -31,10 +31,34 @@
 #set text(font: "Lato", size: 18pt)
 
 // Review notes: visible in the PDF; set `show-todos` to false to hide them all
-#let show-todos = true
+#let show-todos = false 
 #let todo(body) = if show-todos {
   box(fill: rgb("#dc2626"), inset: (x: 0.4em), outset: (y: 0.25em), radius: 3pt,
     text(size: 12pt, weight: "bold", fill: white)[TODO: #body])
+}
+
+// References, numbered in order of first appearance in the talk.
+// `cite("key")` prints the number as a small grey [n]; the References slide
+// at the end lists them all.
+#let references = (
+  ("nvd", [NIST. National Vulnerability Database. #raw("nvd.nist.gov").]),
+  ("cgc", [DARPA. Cyber Grand Challenge, 2014–2016.]),
+  ("aixcc", [DARPA. AI Cyber Challenge (AIxCC), 2023–2025.]),
+  ("apeg", [D. Brumley, P. Poosankam, D. Song, J. Zheng. Automatic Patch-Based Exploit Generation is Possible. IEEE S&P 2008.]),
+  ("aeg", [T. Avgerinos, S. K. Cha, B. L. T. Hao, D. Brumley. AEG: Automatic Exploit Generation. NDSS 2011.]),
+  ("mayhem", [S. K. Cha, T. Avgerinos, A. Rebert, D. Brumley. Unleashing Mayhem on Binary Code. IEEE S&P 2012.]),
+  ("q", [E. J. Schwartz, T. Avgerinos, D. Brumley. Q: Exploit Hardening Made Easy. USENIX Security 2011.]),
+  ("majorca", [A. Nurmukhametov et al. MAJORCA: Multi-Architecture JOP and ROP Chain Assembler. ISPRAS 2021.]),
+  ("riscyrop", [T. Cloosters et al. RiscyROP: Automated Return-Oriented Programming Attacks on RISC-V and ARM64. RAID 2022.]),
+  ("ropbot", [K. Zeng et al. ropbot, 2026.]),
+  ("ropper", [S. Schirra. Ropper. #raw("github.com/sashs/Ropper").]),
+  ("valgrind", [N. Nethercote, J. Seward. Valgrind: A Framework for Heavyweight Dynamic Binary Instrumentation. PLDI 2007.]),
+  ("angr", [Y. Shoshitaishvili et al. SoK: (State of) The Art of War: Offensive Techniques in Binary Analysis. IEEE S&P 2016.]),
+)
+#let cite(key) = {
+  let i = references.position(((k, _)) => k == key)
+  assert(i != none, message: "unknown reference: " + key)
+  text(size: 14pt, weight: "regular", fill: luma(45%))[\[#(i + 1)\]]
 }
 
 // Corrected slide-title function
@@ -196,26 +220,24 @@
   }
 })
 
-// Four-milestone timeline for previous work: an axis with year markers
-// above a row of equal-height cards (heights follow the content).
-// Milestones whose index is in `hidden` keep their place but are not shown.
-#let previous-work-timeline(hidden: ()) = layout(size => {
-  let mile = (
-    (year: "2011", name: "Q", authors: "Schwartz et al.", body: [First end-to-end ROP chain generator.]),
-    (year: "2021", name: "MAJORCA", authors: "Nurmukhametov et al.", body: [Chain generation as a *graph search*, for any architecture; #box[*rop-benchmark*.]]),
-    (year: "2022", name: "RiscyROP", authors: "Cloosters et al.", body: [Automated ROP chains on *RISC-V* and *ARM64*.]),
-    (year: "2026", name: "ropbot", authors: "Zeng et al.", body: [*ROPBlocks*: graph search from $O(2^n)$ to $O(n)$; beats open-source tools.]),
-  )
+// A milestone timeline: an axis with year markers above a row of
+// equal-height cards (heights follow the content). Each milestone has
+// year, name, authors and body; `hot: true` marks it in orange and `badge`
+// adds a small tag after the name. Milestones whose index is in `hidden`
+// keep their place but are not shown.
+#let milestone-timeline(mile, hidden: ()) = layout(size => {
   let n = mile.len()
   let gap = 0.45cm
   let cw = (size.width - (n - 1) * gap) / n
+  let is-hot(m) = m.at("hot", default: false)
   let card-body(m) = {
-    let hot = m.name == "ropbot"
+    let hot = is-hot(m)
     text(size: 18pt, weight: "bold", fill: if hot { rgb("#c2410c") } else { rgb("#0f172a") })[#m.name]
-    if hot {
+    let badge = m.at("badge", default: none)
+    if badge != none {
       h(0.4em)
       box(fill: rgb("#ea580c"), inset: (x: 0.3em, y: 0.15em), radius: 2pt,
-        text(size: 14pt, fill: white, weight: "bold")[SOTA])
+        text(size: 14pt, fill: white, weight: "bold", badge))
     }
     linebreak()
     text(size: 14pt, fill: luma(45%))[#m.authors]
@@ -223,7 +245,7 @@
     text(size: 18pt)[#m.body]
   }
   let card(m, h) = {
-    let hot = m.name == "ropbot"
+    let hot = is-hot(m)
     block(
       width: cw, height: h, radius: 5pt, inset: 0.45em,
       fill: if hot { rgb("#fff7ed") } else { rgb("#eff6ff") },
@@ -241,7 +263,7 @@
     for (i, m) in mile.enumerate() {
       if i in hidden { continue }
       let xc = cw / 2 + i * (cw + gap)
-      let hot = m.name == "ropbot"
+      let hot = is-hot(m)
       place(dx: xc - 2cm, dy: 0cm, box(width: 4cm, align(center,
         text(size: 18pt, weight: "bold", fill: if hot { rgb("#c2410c") } else { rgb("#0f172a") }, m.year))))
       place(dx: xc, dy: line-y, line(end: (0pt, axis-h - line-y), stroke: 0.9pt + rgb("#64748b")))
@@ -250,6 +272,219 @@
   })
   grid(columns: (cw,) * n, column-gutter: gap,
     ..mile.enumerate().map(((i, m)) => if i in hidden { hide(card(m, h)) } else { card(m, h) }))
+})
+
+// Previous work on automated code reuse (slide "Previous Work").
+#let previous-work-timeline(hidden: ()) = milestone-timeline((
+  (year: "2011", name: "Q", authors: [Schwartz et al. #cite("q")], body: [First end-to-end ROP chain generator.]),
+  (year: "2021", name: "MAJORCA", authors: [Nurmukhametov et al. #cite("majorca")], body: [Chaining as a *graph search*, any architecture.]),
+  (year: "2022", name: "RiscyROP", authors: [Cloosters et al. #cite("riscyrop")], body: [Automated ROP chains on *RISC-V* and *ARM64*.]),
+  (year: "2026", name: "ropbot", authors: [Zeng et al. #cite("ropbot")], hot: true, badge: "SOTA", body: [*ROPBlocks*: graph search from $O(2^n)$ to $O(n)$.]),
+), hidden: hidden)
+
+// Upper lane of "Previous Work": the automatic exploit generation (AEG)
+// lineage as small chips, with an orange fork line from AEG down to Q's year
+// in the code-reuse timeline below. `n` chips are shown; `fork` shows the
+// fork line. Hidden parts keep their place.
+#let aeg-lane(n: 3, fork: true) = layout(size => {
+  // one line per chip: name, first author and year
+  let chips = (
+    ("APEG", [Brumley et al. · 2008 #cite("apeg")]),
+    ("AEG", [Avgerinos et al. · 2011 #cite("aeg")]),
+    ("Mayhem", [Cha et al. · 2012 #cite("mayhem")]),
+  )
+  let chip-h = 0.95cm
+  let lane-h = 1.6cm
+  let arrow = text(size: 20pt, fill: rgb("#64748b"))[$arrow.r$]
+  let aw = measure(arrow).width + 0.3cm
+  // the three chips share the full width
+  let chip-w = (size.width - 2 * aw) / 3
+  let shown(on, x) = if on { x } else { hide(x) }
+  // the Q card is the first of four columns in the timeline below
+  let q-x = (size.width - 3 * 0.45cm) / 4 / 2
+  block(width: size.width, height: lane-h, spacing: 0pt, {
+    for (i, (name, sub)) in chips.enumerate() {
+      let x = i * (chip-w + aw)
+      place(dx: x, shown(i < n, block(
+        width: chip-w, height: chip-h, radius: 5pt, inset: (x: 0.5em, y: 0.3em),
+        fill: rgb("#f1f5f9"), stroke: 1pt + rgb("#94a3b8"),
+        align(center + horizon)[
+          #text(size: 18pt, weight: "bold")[#name]
+          #h(0.3em)
+          #text(size: 14pt, fill: luma(45%))[#sub]
+        ],
+      )))
+      if i > 0 {
+        place(dx: x - aw + 0.15cm, dy: chip-h / 2 - 0.4cm, shown(i < n, arrow))
+      }
+    }
+    // fork: down from AEG, left to above Q's year label, then down
+    let ax = chip-w + aw + chip-w / 2
+    let mid = chip-h + 0.32cm
+    let c = rgb("#ea580c")
+    let st = 1.4pt + c
+    shown(fork, {
+      place(dx: ax, dy: chip-h, line(end: (0pt, mid - chip-h), stroke: st))
+      place(dx: q-x, dy: mid, line(end: (ax - q-x, 0pt), stroke: st))
+      place(dx: q-x, dy: mid, line(end: (0pt, lane-h - mid + 0.05cm), stroke: st))
+      place(dx: q-x - 4pt, dy: lane-h, polygon(fill: c, (0pt, 0pt), (8pt, 0pt), (4pt, 6pt)))
+      place(dx: ax + 0.25cm, dy: mid - 0.22cm,
+        text(size: 14pt, weight: "bold", fill: c)[fork: ROP automation])
+    })
+  })
+})
+
+// Automating security in general (slide "Automating Security").
+// More systems will be added here later.
+#let automation-timeline(hidden: ()) = milestone-timeline((
+  (year: "2016", name: "Cyber Grand Challenge", authors: [DARPA #cite("cgc")], body: [Machines find, patch and exploit bugs, unaided.]),
+  (year: "2023–25", name: "AIxCC", authors: [DARPA #cite("aixcc")], body: [AI finds and fixes bugs in open-source software.]),
+  (year: "Today", name: "Agentic tools", authors: "industry and research", hot: true, body: [Find bugs in *minutes*, faster than we can check.]),
+), hidden: hidden)
+
+// "What These Tools Do": bug -> defenses -> reuse code -> exploit, as
+// equal-height boxes with titles on top. Boxes whose index is in `hidden`
+// keep their place but are not shown.
+#let tools-pipeline(hidden: ()) = layout(size => {
+  // captions are kept to one line, so the 2x2 grid is even
+  let chip(name, cap) = block(
+    width: 100%, radius: 4pt, inset: (x: 0.4em, y: 0.3em),
+    fill: white, stroke: 0.8pt + rgb("#fb923c"),
+    align(center)[
+      #text(size: 16pt, weight: "bold")[#name] \
+      #text(size: 14pt, fill: rgb("#334155"))[#cap]
+    ],
+  )
+  let boxes = (
+    ([Bug], [the attacker can hijack the program], rgb("#fee2e2"), rgb("#dc2626")),
+    ([Defenses in the way], [
+      #grid(columns: (1fr, 1fr), gutter: 0.35em,
+        chip[DEP][no injected code],
+        chip[ASLR][random addresses],
+        chip[PIE][random code base],
+        chip[Canaries][guard the stack],
+      )
+      #v(0.15em)
+      #text(size: 14pt, fill: rgb("#7c2d12"))[beaten by an info leak + code reuse]
+    ], rgb("#ffedd5"), rgb("#ea580c")),
+    ([Reuse existing code], [pick *gadgets*: short snippets already in the binary], rgb("#e0f2fe"), rgb("#0284c7")),
+    ([Exploit], [gadgets chained into a working attack], rgb("#dcfce7"), rgb("#16a34a")),
+  )
+  let n = boxes.len()
+  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
+  let aw = measure(arrow).width
+  let gap = 0.15cm
+  // the defenses box is wider: it holds four chips
+  let weights = (0.8, 1.75, 1, 0.85)
+  let unit = (size.width - (n - 1) * (aw + 2 * gap)) / weights.sum()
+  let bws = weights.map(w => w * unit)
+  let card((title, body, fill, stroke-c), bw, h) = {
+    let head = align(center, text(size: 20pt, weight: "bold", title))
+    let desc = align(center + horizon, text(size: 16pt, fill: rgb("#334155"), body))
+    block(
+      width: bw, height: h, radius: 6pt, inset: 0.6em, fill: fill, stroke: 1pt + stroke-c,
+      if h == auto { stack(spacing: 0.5em, head, desc) } else {
+        grid(rows: (auto, 1fr), row-gutter: 0.5em, head, desc)
+      },
+    )
+  }
+  let h = boxes.enumerate().map(((i, b)) => measure(card(b, bws.at(i), auto)).height).fold(0pt, calc.max)
+  let cells = ()
+  for (i, b) in boxes.enumerate() {
+    let show-it(x) = if i in hidden { hide(x) } else { x }
+    if i > 0 { cells.push(show-it(align(center + horizon, arrow))) }
+    cells.push(show-it(card(b, bws.at(i), h)))
+  }
+  let cols = range(2 * n - 1).map(i => if calc.even(i) { bws.at(int(i / 2)) } else { aw })
+  grid(columns: cols, column-gutter: gap, ..cells)
+})
+
+// "Introducing Sunacchi": each limitation of earlier tools (greyed, left)
+// with Sunacchi's answer (green, right). The last two limitations share one
+// answer card. `n` answer groups are shown (1: open source, 2: queryable,
+// 3: high fidelity); hidden rows keep their place.
+#let limits-to-answers(n: 3) = {
+  let limit-card(title, cap) = block(
+    width: 100%, height: 100%, radius: 5pt, inset: (x: 0.6em, y: 0.35em),
+    fill: luma(96%), stroke: 0.8pt + luma(80%),
+    align(horizon)[
+      #text(size: 18pt, weight: "bold", fill: luma(45%))[#title] \
+      #text(size: 14pt, fill: luma(50%))[#cap]
+    ],
+  )
+  let answer-card(title, cap) = block(
+    width: 100%, height: 100%, radius: 5pt, inset: (x: 0.7em, y: 0.35em),
+    fill: rgb("#dcfce7"), stroke: 1pt + rgb("#16a34a"),
+    align(horizon)[
+      #text(size: 20pt, weight: "bold", fill: rgb("#166534"))[#title] \
+      #text(size: 16pt, fill: rgb("#334155"))[#cap]
+    ],
+  )
+  let arrow = align(center + horizon, text(size: 24pt, fill: rgb("#334155"))[$arrow.r$])
+  // row i belongs to answer group g
+  let group = (1, 2, 3, 3)
+  let shown(i, x) = if group.at(i) <= n { x } else { hide(x) }
+  let limits = (
+    ("Closed source", "cannot be inspected or extended"),
+    ("UI / UX limits", "hard to fit into real workflows"),
+    ("Gadgets left behind", "leaves available gadgets unchecked"),
+    ("Missing features", "ignores flags and other assembly semantics"),
+  )
+  grid(
+    columns: (1fr, auto, 1.25fr),
+    rows: (1.75cm,) * 4,
+    column-gutter: 0.5em,
+    row-gutter: 0.3em,
+    shown(0, limit-card(..limits.at(0))), shown(0, arrow),
+    shown(0, answer-card[Open source][inspect it, extend it]),
+    shown(1, limit-card(..limits.at(1))), shown(1, arrow),
+    shown(1, answer-card[Flexible and queryable][an interactive shell: describe a gadget, get the matches]),
+    shown(2, limit-card(..limits.at(2))), shown(2, arrow),
+    grid.cell(rowspan: 2, shown(2, answer-card[High fidelity][every gadget Ropper finds is lifted, with flags and full semantics in SVEX])),
+    shown(3, limit-card(..limits.at(3))), shown(3, arrow),
+  )
+}
+
+// "Binary Lifter – Interface": gadget (address + bytes) -> Binary Lifter ->
+// SVEX, as one row. `step` 1: the lifter; 2: adds the input; 3: adds the
+// output. Hidden parts keep their place.
+#let lifter-interface(step: 3) = layout(size => {
+  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
+  let aw = measure(arrow).width
+  let gap = 0.3cm
+  let shown(on, x) = if on { x } else { hide(x) }
+  let card(title, body, caption, fill, stroke-c, w) = block(
+    width: w, radius: 6pt, inset: 0.7em, fill: fill, stroke: 1pt + stroke-c,
+  )[
+    #align(center, text(size: 20pt, weight: "bold", title))
+    #v(0.2em)
+    #body
+    #v(0.2em)
+    #align(center, text(size: 14pt, fill: luma(40%), caption))
+  ]
+  let input = card(
+    [Gadget],
+    text(size: 16pt)[
+      address #h(1fr) #raw("0x401000") \
+      bytes #h(1fr) #raw("50 5b c3")
+    ],
+    [#raw("push rax; pop rbx; ret")],
+    rgb("#e8eef9"), rgb("#1e3a8a"), 6.4cm,
+  )
+  let output = card(
+    [SVEX],
+    text(size: 16pt, svex("[Sub64(rsp,0x8)] = rax\nrbx = rax\nrip = [rsp]\nrsp = Add64(rsp,0x8)")),
+    [stored in the database for queries],
+    rgb("#dcfce7"), rgb("#16a34a"), 8.4cm,
+  )
+  let lw = size.width - 6.4cm - 8.4cm - 2 * aw - 4 * gap
+  let lifter = block(width: lw, height: 3cm, radius: 6pt, fill: rgb("#0f172a"),
+    align(center + horizon, text(size: 22pt, weight: "bold", fill: white)[Binary \ Lifter]))
+  grid(
+    columns: (6.4cm, aw, lw, aw, 8.4cm), column-gutter: gap, align: horizon,
+    shown(step >= 2, input), shown(step >= 2, arrow), lifter,
+    shown(step >= 3, arrow), shown(step >= 3, output),
+  )
 })
 
 // A short gadget chain ending in ret, followed by the next gadget.
@@ -389,7 +624,7 @@
 // Stages whose index is in `hidden` keep their place but are not shown.
 #let lifter-overview-diagram(hidden: ()) = layout(size => {
   let stages = (
-    ("VEX IR", ("Valgrind IR,", "used by angr"), rgb("#f1f5f9"), rgb("#64748b")),
+    ("VEX IR", (box[Valgrind IR #cite("valgrind"),], box[used by angr #cite("angr")]), rgb("#f1f5f9"), rgb("#64748b")),
     ("SVEX IR", ("fewer statements,", "same information"), rgb("#e0f2fe"), rgb("#0284c7")),
     ("+ Flags", ("features VEX", "leaves implicit"), rgb("#f3e8ff"), rgb("#9333ea")),
     ("Optimizations", ("copy propagation", "temporary elimination", "dead-code elimination", "algebraic simplification"), rgb("#dcfce7"), rgb("#16a34a")),
@@ -399,7 +634,7 @@
   let aw = measure(arrow).width
   let gap = 0.2cm
   // the Optimizations box is wider so its full names fit on one line each
-  let weights = (0.9, 1.08, 0.9, 1.55)
+  let weights = (0.95, 1.0, 0.85, 1.45)
   let unit = (size.width - (n - 1) * (aw + 2 * gap)) / weights.sum()
   let bws = weights.map(w => w * unit)
   // Titles sit at the top of every box, so they line up across the row;
@@ -414,7 +649,7 @@
       lines.join(linebreak())
     }))
     block(
-      width: bw, height: h, radius: 6pt, inset: 0.8em, fill: fill, stroke: 1pt + stroke-c,
+      width: bw, height: h, radius: 6pt, inset: 0.5em, fill: fill, stroke: 1pt + stroke-c,
       if h == auto { stack(spacing: 0.6em, head, desc) } else {
         grid(rows: (auto, 1fr), row-gutter: 0.6em, head, desc)
       },
@@ -663,7 +898,7 @@
 #title-slide[
   #align(left + horizon)[
     #text(font: "Crimson Text", size: 40pt, weight: "bold")[
-      Sunacchi: A Semantic Representation and Search Engine for Code-Reuse Gadgets
+      Sunacchi: A Code-Reuse Gadget Search Engine
     ]
 
     #text(size: 18pt, fill: gray)[National and Kapodistrian University of Athens]
@@ -671,11 +906,6 @@
     #line(length: 100%, stroke: 1pt + rgb("#cbd5e1"))
 
     #text(font: "Crimson Text", size: 27pt, weight: "medium")[Dimitris Skondras Mexis]
-
-    #todo[
-      title: perhaps "Gadget Search Engine" may be more appropriate. Consider
-      avoiding the word "semantic".
-    ]
   ]
 ]
 
@@ -713,9 +943,7 @@
         #cve-chart(w: 14.5, h: 5.4)
         #v(-0.1em)
         #text(size: 14pt, fill: luma(45%))[
-          CVE records published per year (NVD; 2026 data through 18 October).
-
-          The hatched bar is a partial year. #todo[drop this line]
+          CVE records published per year (NVD #cite("nvd"); 2026 data through 18 October).
         ]
       ],
       stack(
@@ -731,62 +959,105 @@
   #only(3)[#bugs-grid(hidden: (2,))]
   #only("4-")[#bugs-grid()]
 
-  #uncover("4-")[
-    #v(0.5em)
-    #todo[
-      add a final transition to slide 2: automating cybersecurity tasks has
-      been a common research theme for 2 decades now (CGC, AIxCC, and more).
-      More automation enables more secure systems. One such attempt is
-      automating offensive tasks, to find the absolute worst bugs first and
-      prioritize. There is a wealth of work in the area → previous work.
-    ]
-  ]
 ]
 
-// Slide 2: Motivation -- Previous Work
+// Slide 2: Motivation -- Automating Security
+#slide[
+  #slide-title[Motivation -- Automating Security]
+  #v(0.3em)
+  #text(size: 18pt, fill: luma(35%))[
+    Automating security tasks has been a research theme for years.
+  ]
+  #v(0.4em)
+  // 1: intro line and empty timeline; 2-4: one milestone per click;
+  // 5-6: one takeaway box per click; 7: the hand-off to Previous Work
+  #only(1)[#automation-timeline(hidden: (0, 1, 2))]
+  #only(2)[#automation-timeline(hidden: (1, 2))]
+  #only(3)[#automation-timeline(hidden: (2,))]
+  #only("4-")[#automation-timeline()]
+
+  #v(0.6em)
+  #let takeaway(body, fill, stroke-c) = block(
+    width: 100%, height: 1.9cm, fill: fill, stroke: stroke-c, radius: 6pt, inset: 0.6em,
+    align(center + horizon, text(size: 18pt, body)),
+  )
+  #grid(
+    columns: (1fr, 1fr), column-gutter: 0.8em,
+    uncover("5-", takeaway([More automation → *more secure systems*], rgb("#f8fafc"), rgb("#cbd5e1"))),
+    uncover("6-", takeaway([Automated *offensive* work finds the worst bugs first, so they are fixed first], rgb("#fff7ed"), rgb("#fb923c"))),
+  )
+
+  #v(0.6em)
+  #uncover("7-")[#align(center)[
+    #text(size: 18pt)[
+      Automating *code reuse* is one such effort, with a lot of prior work →
+    ]
+  ]]
+]
+
+// Slide 3: Motivation -- Previous Work
 #slide[
   #slide-title[Motivation -- Previous Work]
   #v(0.3em)
   #text(size: 18pt, fill: luma(35%))[
-    Automating code-reuse attacks has been an open problem for 15 years.
+    Exploit generation has been automated since 2008; Q (2011) took it towards code reuse.
   ]
   #v(0.4em)
-  // Subslide 1 is the intro line and the empty timeline; then one
-  // milestone per subslide, then the closing line
-  #only(1)[#previous-work-timeline(hidden: (0, 1, 2, 3))]
-  #only(2)[#previous-work-timeline(hidden: (1, 2, 3))]
-  #only(3)[#previous-work-timeline(hidden: (2, 3))]
-  #only(4)[#previous-work-timeline(hidden: (3,))]
-  #only("5-")[#previous-work-timeline()]
+  // 1: intro line and empty lanes; 2-4: APEG, AEG, Mayhem; 5: the fork and
+  // Q; 6-8: MAJORCA, RiscyROP, ropbot; 9: the closing line
+  #only(1)[#aeg-lane(n: 0, fork: false)]
+  #only(2)[#aeg-lane(n: 1, fork: false)]
+  #only(3)[#aeg-lane(n: 2, fork: false)]
+  #only(4)[#aeg-lane(n: 3, fork: false)]
+  #only("5-")[#aeg-lane()]
+  #v(0.25em)
+  #only("1-4")[#previous-work-timeline(hidden: (0, 1, 2, 3))]
+  #only(5)[#previous-work-timeline(hidden: (1, 2, 3))]
+  #only(6)[#previous-work-timeline(hidden: (2, 3))]
+  #only(7)[#previous-work-timeline(hidden: (3,))]
+  #only("8-")[#previous-work-timeline()]
 
-  #uncover("6-")[#align(center)[
+  #uncover("9-")[#align(center)[
     #text(size: 18pt)[
       Each generation widened coverage; *ropbot* is today's state of the art.
     ]
   ]]
-
-  #todo[
-    place Q in the wider AEG (automatic exploit generation) lineage: it starts
-    in 2008 with Brumley's APEG paper, followed by AEG, Q, Mayhem and more.
-    Q is the fork that explored ROP automation.
-  ]
 ]
 
-// Review placeholder for a new slide between 2 and 3; hidden with the todos
+// Slide 4: Motivation -- What These Tools Do
+#slide[
+  #slide-title[Motivation -- What These Tools Do]
+  // Centred vertically; one box per click, then the closing line
+  #v(1fr)
+  #only(1)[#tools-pipeline(hidden: (1, 2, 3))]
+  #only(2)[#tools-pipeline(hidden: (2, 3))]
+  #only(3)[#tools-pipeline(hidden: (3,))]
+  #only("4-")[#tools-pipeline()]
+  #v(0.9em)
+  #uncover("5-")[#align(center)[
+    #text(size: 18pt)[
+      These tools automate the last two steps: *find gadgets*, then *chain them*.
+    ]
+  ]]
+  #v(1fr)
+]
+
+
+// Review placeholder for an agenda slide before the background; hidden with the todos
 #if show-todos {
   slide[
-    #slide-title[New slide -- What These Tools Do]
+    #slide-title[New slide -- Agenda]
     #v(0.5em)
     #todo[
-      add a slide here that gives a picture of what these tools do and
-      introduces the basic names: (1) gadget, (2) ASLR/DEP. Keep it
-      *extremely high-level*: don't get bogged down in definitions, the point
-      is just to make the talk complete.
+      perhaps add the agenda as a separate slide, as the transition to the
+      background: "In the rest of the talk, I'll give a bit more on
+      the fundamentals of ROP, then move on to the architecture and how
+      Sunacchi works, experimental results, and end with future work."
     ]
   ]
 }
 
-// Slide 3: Motivation -- Limitations and Our Goal
+// Slide 5: Motivation -- Limitations and Our Goal
 #slide[
   #slide-title[Motivation -- Limitations and Our Goal]
   #v(0.2em)
@@ -858,52 +1129,33 @@
       text(size: 20pt, weight: "bold", fill: white)[Our goal: leave no gadget behind.])
   ]]
 
-  #todo[
-    split this slide into 2: (1) limitations of prior work (this slide), then
-    (2) introduce Sunacchi (next slide).
-  ]
 ]
 
-// Review placeholder for the second half of slide 3; hidden with the todos
-#if show-todos {
-  slide[
-    #slide-title[New slide -- Introducing Sunacchi]
-    #v(0.5em)
-    #todo[
-      introduce Sunacchi: an open-source, high-fidelity gadget detector,
-      flexible enough to add to workflows (queryable by users and other tools)
-      and to integrate into other systems. The goal is a juxtaposition with the
-      limitations of earlier work on the previous slide: closed source → open
-      source; UI/UX limits → flexible and queryable; gadgets left behind and
-      missing features → high-fidelity.
-    ]
+// Slide 6: Motivation -- Introducing Sunacchi
+#slide[
+  #slide-title[Motivation -- Introducing Sunacchi]
+  #v(0.3em)
+  #text(size: 18pt, fill: luma(35%))[
+    An open-source, high-fidelity gadget detector you can query.
   ]
-}
+  #v(0.5em)
+  // 1: tagline; 2-4: one answer per click (the last two limitations share
+  // one answer); 5: the closing line
+  #only(1)[#limits-to-answers(n: 0)]
+  #only(2)[#limits-to-answers(n: 1)]
+  #only(3)[#limits-to-answers(n: 2)]
+  #only("4-")[#limits-to-answers()]
 
-// Review placeholder for an agenda slide before the background; hidden with the todos
-#if show-todos {
-  slide[
-    #slide-title[New slide -- Agenda]
-    #v(0.5em)
-    #todo[
-      perhaps add the agenda as a separate slide, as the transition to the
-      background: "In the rest of the talk, I'll give a bit more on
-      the fundamentals of ROP, then move on to the architecture and how
-      Sunacchi works, experimental results, and end with future work."
-    ]
-  ]
-}
+  #v(0.7em)
+  #uncover("5-")[#align(center,
+    box(fill: rgb("#0f172a"), inset: (x: 0.9em, y: 0.45em), radius: 4pt,
+      text(size: 20pt, weight: "bold", fill: white)[Sunacchi: built to leave no gadget behind.]))]
+]
 
-// Slide 4: Background -- Gadgets and Code Reuse
+// Slide 7: Background -- Gadgets and Code Reuse
 #slide[
   #slide-title[Background -- Gadgets and Code Reuse]
-  #v(0.2em)
-  #pad(left: 0.3em)[
-    #text(size: 18pt, fill: luma(35%))[
-      ASLR, DEP, PIE and Stack Canaries fall to an info leak + *code reuse* of existing code.
-    ]
-  ]
-  #v(0.2em)
+  #v(0.3em)
   #gadget-chain-diagram()
 
   #pause
@@ -938,7 +1190,7 @@
 ]
 
 
-// Slide 5: Threat Model
+// Slide 8: Threat Model
 #slide[
   #slide-title[Threat Model]
   #v(0.3em)
@@ -952,87 +1204,54 @@
   #threat-model-diagram()
 ]
 
-// Slide 6: Architecture -- Three Stages
-#slide[
-  #slide-title[Architecture -- Three Stages]
-  #v(0.35em)
-
-  #pad(left: 0.5em)[
-    #text(size: 18pt)[
-      A three-stage pipeline from a target binary to a shell-based gadget search.
-    ]
-  ]
-
-  #v(0.7em)
-  // One stage appears per subslide, with an arrow between stages.
-  // Each box lists its input and output; tuples are split into one bullet
-  // per field so no line wraps
-  #let io-list(..items) = list(spacing: 0.3em, indent: 0.3em, ..items)
-  #let stages = (
-    ("1. Gadget Finder", text(size: 18pt)[
-      *In:*
-      #io-list[executable][config]
-      *Out:* list of gadgets
-      #io-list[address][assembly]
-    ]),
-    ("2. Binary Lifter", text(size: 18pt)[
-      *In:* list of gadgets
-
-      *Out:* database
-      #io-list[address][assembly][SVEX]
-    ]),
-    ("3. Search Engine", text(size: 18pt)[
-      *In:*
-      #io-list[database][include list][exclude list]
-      *Out:*
-      #io-list[matching gadgets]
-    ]),
-  )
-  #only(1)[#box-row(stages, arrow: $arrow.r.long$, hidden: (0, 1, 2), gutter: 6pt)]
-  #only(2)[#box-row(stages, arrow: $arrow.r.long$, hidden: (1, 2), gutter: 6pt)]
-  #only(3)[#box-row(stages, arrow: $arrow.r.long$, hidden: (2,), gutter: 6pt)]
-  #only("4-")[#box-row(stages, arrow: $arrow.r.long$, gutter: 6pt)]
-
-  #v(0.5em)
-  #todo[
-    this slide and the next one ("From Binary to Results") overlap too much:
-    use one or the other.
-  ]
-]
-
-// Slide 7: Architecture -- From Binary to Results
+// Slide 9: Architecture -- From Binary to Results
 #slide[
   #slide-title[Architecture -- From Binary to Results]
-  #v(1.0em)
+  #v(0.8em)
   #align(center)[
     #scale(150%, reflow: true)[
     #canvas({
       import draw: *
       let arrow = (mark: (end: "stealth", fill: black), stroke: 1pt)
+      // the database: what the lifter writes and the search engine reads
+      let db-box = box(
+        width: 4.7cm, height: 1.2cm, radius: 2pt, fill: rgb("#e0f2fe"),
+        stroke: 0.8pt + rgb("#0284c7"),
+        align(center + horizon, text(size: 10pt)[
+          #text(weight: "bold")[database] \
+          \[(address, assembly, SVEX)\]
+        ]),
+      )
 
       // shell background; draw it first so it sits behind the nodes
-      rect((-1.4, -3.9), (9.8, -2.1), radius: 4pt, name: "shell",
+      rect((-1.4, -3.9), (14.2, -2.1), radius: 4pt, name: "shell",
       fill: luma(97%), stroke: (paint: luma(55%), dash: "dotted"))
       content((rel: (0.1, -0.1), to: "shell.north-west"), anchor: "north-west",
       text(size: 10pt, style: "italic", fill: luma(40%))[shell])
 
-      // top row
+      // top row: binary -> finder -> lifter -> database
+      content((0, 1.75), data-box[executable \ + config], name: "exin")
       content((0, 0), stage-box[Gadget Finder], name: "finder")
-      content((4.4, 0), stage-box[Binary Lifter], name: "lifter")
-      content((0, 1.5), io[executable + configuration], name: "exin")
+      content((6.6, 0), stage-box[Binary Lifter], name: "lifter")
+      content((11.85, 0), db-box, name: "db")
       line("exin.south", "finder.north", ..arrow)
       line("finder.east", "lifter.west", ..arrow)
-      content(("finder.east", 50%, "lifter.west"), io[list of \ gadgets],
+      content(("finder.east", 50%, "lifter.west"), io[list of gadgets \ \[(address, assembly)\]],
       anchor: "south", padding: 3pt)
+      line("lifter.east", "db.west", ..arrow)
+      content(("lifter.east", 50%, "db.west"), io[writes], anchor: "south", padding: 3pt)
 
       // bottom row (inside the shell)
       content((0, -3.2), data-box[include list \ exclude list], name: "lists")
-      content((4.4, -3.2), stage-box[Search Engine], name: "engine")
-      content((8.4, -3.2), data-box[results], name: "res")
+      content((6.6, -3.2), stage-box[Search Engine], name: "engine")
+      content((11.85, -3.2), data-box[results], name: "res")
 
-      // lifter spawns the shell
-      line("lifter.south", (4.4, -2.3), ..arrow)
-      content((4.4, -1.43), io[spawns], anchor: "west", padding: 4pt)
+      // lifter spawns the shell; the engine reads the database
+      line("lifter.south", (6.6, -2.3), ..arrow)
+      content((6.6, -1.43), io[spawns], anchor: "east", padding: 4pt)
+      line("db.south", "engine.north-east", ..arrow)
+      // right of the diagonal arrow, clear of the line
+      content((10.6, -1.45), io[reads], anchor: "west", padding: 4pt)
 
       // user commands
       content((0, -1.45), io[user commands], name: "cmds")
@@ -1042,28 +1261,23 @@
       content(("lists.east", 50%, "engine.west"), io[include \ + exclude],
       anchor: "south", padding: 3pt)
       line("engine.east", "res.west", ..arrow)
+      // below the arrow, so the "reads" arrow from the database stays clear
       content(("engine.east", 50%, "res.west"), io[matching \ gadgets],
-      anchor: "south", padding: 3pt)
+      anchor: "north", padding: 3pt)
 
       // feedback loop
-      bezier("res.south", "lists.south", (8.4, -4.75), (0, -4.75), ..arrow)
-      content((4.2, -4.55), io[further commands], anchor: "north", padding: 3pt)
+      bezier("res.south", "lists.south", (11.85, -4.75), (0, -4.75), ..arrow)
+      content((5.9, -4.55), io[further commands], anchor: "north", padding: 3pt)
     })
     ]
   ]
-
-  #todo[
-    overlaps too much with the previous slide ("Three Stages"): use one or the
-    other. Also, the binary is not shown as an entity in the diagram.
-  ]
 ]
 
-// Slide 8: Gadget Finder -- Ropper
+// Slide 10: Gadget Finder -- Ropper
 #slide[
   #slide-title[Gadget Finder -- Ropper]
   #v(0.55em)
-  // 1-3: input, Ropper, output; 4: the Ropper box; 5-6: one
-  // configuration card each
+  // 1-3: input, Ropper, output; 4: the Ropper box; 5: the gadget-types card
   #only(1)[#gadget-finder-diagram(step: 1)]
   #only(2)[#gadget-finder-diagram(step: 2)]
   #only("3-")[#gadget-finder-diagram()]
@@ -1072,7 +1286,7 @@
   #uncover("4-")[#align(center)[
     #block(width: 86%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.6em)[
       #text(size: 18pt)[
-        Ropper already supports the relevant architectures and is not a
+        Ropper #cite("ropper") already supports the relevant architectures and is not a
         bottleneck, so we leave it unchanged.
       ]
     ]
@@ -1087,51 +1301,61 @@
       #text(size: 16pt, fill: rgb("#7c2d12"), caption)
     ],
   )
-  #align(center, block(width: 86%, grid(
-    columns: (1fr, 1fr), column-gutter: 0.8em,
-    uncover("5-", config-card[≤ 5 instructions][per gadget]),
-    uncover("6-", config-card[ROP · JOP · COP][all gadget types]),
-  )))
-
-  #todo[
-    "≤ 5 instructions": is this a Sunacchi limitation? Why is it critical to
-    bring up here? Remove it (see the note on "RQ1: How Many Gadgets?").
-  ]
-
-  #todo[
-    the talk references several systems (Ropper, Valgrind, ropbot, ...): add
-    citations [1], [2], ... wherever they appear, and a references slide at
-    the end.
-  ]
+  #uncover("5-")[#align(center, block(width: 43%,
+    config-card[ROP · JOP · COP][all gadget types]))]
 ]
 
-// Slide 9: Binary Lifter -- Overview
+// Slide 11: Binary Lifter -- Interface
 #slide[
-  #slide-title[Binary Lifter -- Overview]
-  // The row is centred vertically; one stage appears per subslide
+  #slide-title[Binary Lifter -- Interface]
+  // 1: the lifter; 2: its input; 3: its output; 4: what SVEX is
   #v(1fr)
-  #only(1)[#lifter-overview-diagram(hidden: (1, 2, 3))]
-  #only(2)[#lifter-overview-diagram(hidden: (2, 3))]
-  #only(3)[#lifter-overview-diagram(hidden: (3,))]
-  #only("4-")[#lifter-overview-diagram()]
-  #v(1fr)
-  #todo[SVEX is referenced here but never defined: define it.]
-
-  #todo[
-    show the basic interface of the lifter first: it takes an address and a
-    sequence of bytes, and returns an optimized semantic representation that
-    lets the user do queries and other searches. Then show that the lifter
-    contains multiple sub-stages, which you'll be analyzing next.
+  #only(1)[#lifter-interface(step: 1)]
+  #only(2)[#lifter-interface(step: 2)]
+  #only("3-")[#lifter-interface()]
+  #v(1em)
+  #uncover("4-")[
+    #pad(x: 0.5em, text(size: 18pt)[
+      *SVEX* (Simplified VEX): a short list of statements saying what a gadget
+      does to registers, memory, flags and the instruction pointer.
+    ])
   ]
+  #v(1fr)
 ]
 
-// Slide 10: Binary Lifter -- A VEX IR Example
+// Slide 12: Binary Lifter -- Inside
+#slide[
+  #slide-title[Binary Lifter -- Inside]
+  #v(1fr)
+  // what goes in and what comes out, as on the previous slide
+  #grid(columns: (1fr, 1fr),
+    text(size: 16pt, fill: luma(35%))[*in:* gadget (address + bytes) $arrow.b$],
+    align(right, text(size: 16pt, fill: luma(35%))[$arrow.b$ *out:* SVEX]),
+  )
+  #v(0.3em)
+  // the four stages inside the lifter, one per click
+  #block(width: 100%, radius: 8pt, inset: (x: 0.3em, top: 1.6em, bottom: 0.6em),
+    stroke: (paint: rgb("#0f172a"), thickness: 1.2pt, dash: "dashed"), {
+    place(top + left, dy: -1.25em, text(size: 16pt, weight: "bold")[Binary Lifter])
+    only(1, lifter-overview-diagram(hidden: (1, 2, 3)))
+    only(2, lifter-overview-diagram(hidden: (2, 3)))
+    only(3, lifter-overview-diagram(hidden: (3,)))
+    only("4-", lifter-overview-diagram())
+  })
+  #v(0.8em)
+  #uncover("5-")[#align(center, text(size: 18pt)[
+    Next: each stage, on the same example.
+  ])]
+  #v(1fr)
+]
+
+// Slide 13: Binary Lifter -- A VEX IR Example
 #slide[
   #slide-title[Binary Lifter -- A VEX IR Example]
   #v(0.2em)
   #pad(left: 0.5em)[
     #only("1-")[
-      VEX is a powerful IR, already used by tools like ropbot — but not
+      VEX is a powerful IR, already used by tools like ropbot #cite("ropbot") — but not
       suitable for gadget analysis.
     ]
 
@@ -1201,7 +1425,7 @@
   ]
 ]
 
-// Slide 11: Binary Lifter -- From Assembly to Meaning
+// Slide 14: Binary Lifter -- From Assembly to Meaning
 #slide[
   #slide-title[Binary Lifter -- From Assembly to Meaning]
   #v(0.2em)
@@ -1245,12 +1469,13 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 12: Binary Lifter -- calc for Flags
+// Slide 15: Binary Lifter -- calc for Flags
 #slide[
   #slide-title[Binary Lifter -- `calc` for Flags]
   #v(0.3em)
   #pad(left: 0.5em)[
-    VEX only stores what is needed for the flags; SVEX computes them from `calc`.
+    SVEX makes EFLAGS explicit: VEX only stores what is needed for the
+    flags, and SVEX computes each flag from `calc`.
   ]
 
   #v(1fr)
@@ -1265,7 +1490,6 @@ rsp = Add64(rsp,0x8)"))),
   #only(7)[#calc-flags-diagram(n-flags: 4, callout: false)]
   #only("8-")[#calc-flags-diagram()]
   #v(1fr)
-  #todo["SVEX makes EFLAGS explicit" may be a better phrasing here.]
 ]
 
 // Helper: grey code box
@@ -1275,7 +1499,7 @@ rsp = Add64(rsp,0x8)"))),
   text(size: size, if numbered { svex(code) } else { raw(block: true, code) }),
 )
 
-// Slide 13: Search Engine -- Include and Exclude Lists
+// Slide 16: Search Engine -- Include and Exclude Lists
 #slide[
   #slide-title[Search Engine -- Include and Exclude Lists]
   // Centred vertically; one box per subslide, then the formula
@@ -1285,24 +1509,35 @@ rsp = Add64(rsp,0x8)"))),
   #only(3)[#search-filter-diagram(hidden: (3,))]
   #only("4-")[#search-filter-diagram()]
 
-  #v(1.2em)
+  #v(1.0em)
   #uncover("5-")[#align(center)[
-    #block(width: 100%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.65em)[
+    #block(width: 100%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.55em)[
       #text(size: 18pt)[
         $ D' = R(I, E) = { g in D | (forall i in I : "match"(g, i)) and (forall e in E : not "match"(g, e)) } $
       ]
     ]
   ]]
+
+  // The shell commands that build the lists and run the search
+  #v(0.7em)
+  #uncover("6-")[#align(center)[
+    #let cmd(c) = text(size: 15pt, fill: rgb("#1e3a8a"), raw(c))
+    #block(width: 100%, inset: (x: 0.1em), grid(
+      columns: (auto, 1fr, auto, 1fr),
+      column-gutter: 1.1em, row-gutter: 6pt, align: (right, left, right, left),
+      stroke: none, inset: 0pt,
+      cmd("i q"), text(size: 15pt)[add $q$ to the include list],
+      cmd("r"), text(size: 15pt)[run the search],
+      cmd("e q"), text(size: 15pt)[add $q$ to the exclude list],
+      cmd("ls"), text(size: 15pt)[show both lists],
+      cmd("R"), text(size: 15pt)[reset both lists],
+      cmd("show"), text(size: 15pt)[print the SVEX of each result],
+    ))
+  ]]
   #v(1fr)
-  #todo[
-    possible: consider having a table with a few standard instructions
-    (include, exclude, reload, etc.) given to the search engine to get results.
-    The table can show the expressivity of Sunacchi as you are looking for
-    gadgets.
-  ]
 ]
 
-// Slide 14: Search Engine -- From Queries to SVEX
+// Slide 17: Search Engine -- From Queries to SVEX
 #slide[
   #slide-title[Search Engine -- From Queries to SVEX]
   #v(0.45em)
@@ -1322,7 +1557,7 @@ rsp = Add64(rsp,0x8)"))),
   ]]
 ]
 
-// Slide 15: Search Engine -- Equivalent Instructions
+// Slide 18: Search Engine -- Equivalent Instructions
 #slide[
   #slide-title[Search Engine -- Equivalent Instructions]
   #v(0.15em)
@@ -1376,15 +1611,9 @@ rsp = Add64(rsp,0x8)"))),
       ]
     ]
   ]
-
-  #todo[
-    how can the is_admin example succeed? The slide stops at the fix: show the
-    query again with the fix applied, and the gadget it now finds. This could
-    be done in the demo (or leave it here as a hook for the demo).
-  ]
 ]
 
-// Slide 16: Search Engine -- Equivalence Rules
+// Slide 19: Search Engine -- Equivalence Rules
 #slide[
   #slide-title[Search Engine -- Equivalence Rules]
   #v(0.2em)
@@ -1394,13 +1623,16 @@ rsp = Add64(rsp,0x8)"))),
   ]
 
   #v(0.2em)
-  #pad(x: 0.5em)[
+  // 1: the rules; 2: the is_admin query from the previous slide again, now
+  // with a result, and the two rules that made it match highlighted
+  #let rules-table(hl: false) = pad(x: 0.5em)[
     #set text(size: 18pt)
     #table(
       columns: (0.30fr, 0.70fr),
-      inset: (x: 0.45em, y: 10pt),
+      inset: (x: 0.45em, y: 7pt),
       stroke: 0.7pt + black,
       align: left + horizon,
+      fill: (_, y) => if hl and y in (3, 5) { rgb("#ffedd5") },
       table.header([*Case*], [*Equivalent*]),
       [Commutativity of addition],
       [$mono("Add")_n (a, b) <=> mono("Add")_n (b, a)$],
@@ -1415,6 +1647,18 @@ rsp = Add64(rsp,0x8)"))),
       [$mono("[") a mono("]") <=> mono("[") a' mono("]")$ for any equivalent address $a'$],
     )
   ]
+  #only(1)[#rules-table()]
+  #only("2-")[#rules-table(hl: true)]
+
+  #v(0.3em)
+  #uncover("2-")[#align(center)[
+    #block(width: 94%, fill: rgb("#dcfce7"), stroke: rgb("#16a34a"), radius: 5pt, inset: 0.45em)[
+      #set text(size: 18pt)
+      #text(weight: "bold", fill: rgb("#166534"))[Same query, with the rules:] #h(0.4em)
+      #raw("i [rax - 0x77] = [rax - 0x77] + cl") $arrow.r$ *1 result* \
+      #raw("0x0136d8 add byte ptr [rax - 0x77], cl; ret")
+    ]
+  ]]
 ]
 
 // Helper: simple bar chart drawn with CeTZ.
@@ -1438,13 +1682,13 @@ rsp = Add64(rsp,0x8)"))),
   }
 })
 
-// Slide 17: Evaluation -- Dataset and Research Questions
+// Slide 20: Evaluation -- Dataset and Research Questions
 #slide[
   #slide-title[Evaluation -- Dataset and Research Questions]
   #v(0.2em)
 
   #pad(left: 0.5em)[
-    We use the dataset published by the ropbot team: *971* x86-64 executables,
+    We use the dataset published by the ropbot team #cite("ropbot"): *971* x86-64 executables,
     each no larger than 5 MB. Our evaluation is organized around three
     research questions:
 
@@ -1465,14 +1709,14 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 18: Evaluation -- RQ1: How Many Gadgets?
+// Slide 21: Evaluation -- RQ1: How Many Gadgets?
 #slide[
   #slide-title[Evaluation -- RQ1: How Many Gadgets?]
   #v(0.2em)
 
   #pad(left: 0.5em)[
-    We run Ropper with at most 5 instructions per gadget and all gadget types
-    (ROP, JOP and COP). It reports *1,960,511* gadgets across the 971 binaries:
+    We run Ropper #cite("ropper") with all gadget types (ROP, JOP and COP). It reports
+    *1,960,511* gadgets across the 971 binaries:
   ]
 
   #v(0.4em)
@@ -1500,18 +1744,12 @@ rsp = Add64(rsp,0x8)"))),
   much time on gadgets that do not match.
 
   #todo[
-    remove the "at most 5 instructions per gadget" reference, here and
-    everywhere else in the slides. It is an implementation detail and distracts
-    the audience. If they ask you, you have an immediate answer.
-  ]
-
-  #todo[
     "does not spend much time": you never give any numbers on Sunacchi's
     performance. How quick is the indexing, and then how quick are the queries?
   ]
 ]
 
-// Slide 19: Evaluation -- RQ2: Comparison to ropbot
+// Slide 22: Evaluation -- RQ2: Comparison to ropbot
 #slide[
   #slide-title[Evaluation -- RQ2: Comparison to ropbot]
   #v(0.2em)
@@ -1526,7 +1764,7 @@ rsp = Add64(rsp,0x8)"))),
 
     #v(0.6em)
     #set text(size: 18pt)
-    Sunacchi lifts *502% more* gadgets than ropbot, whose released
+    Sunacchi lifts *502% more* gadgets than ropbot #cite("ropbot"), whose released
     implementation filters out some gadget forms by default, such as
     conditional branches.
 
@@ -1536,9 +1774,9 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 20: Evaluation -- RQ3: Role of Optimizations
+// Slide 23: Evaluation -- RQ3: Ablation Study
 #slide[
-  #slide-title[Evaluation -- RQ3: Role of Optimizations]
+  #slide-title[Evaluation -- RQ3: Ablation Study]
   #v(0.2em)
 
   #align(center)[
@@ -1562,11 +1800,6 @@ rsp = Add64(rsp,0x8)"))),
   ]
 
   #todo[
-    "ablation study" may be a more appropriate term than "role of
-    optimizations", but what you have is good too.
-  ]
-
-  #todo[
     algebraic simplifications probably shrink the expressions in your SVEX, but
     they get no credit for it here. This is probably an experiment we have to
     improve upon: perhaps report the "program size" of each SVEX program, since
@@ -1574,7 +1807,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Live demo (after slide 20, no page number)
+// Live demo (after slide 23, no page number)
 #focus-slide(background: rgb("#0f172a"))[
   #set text(fill: white)
   #text(size: 42pt, weight: "bold")[
@@ -1588,7 +1821,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 21: Conclusion -- Contributions and Limitations
+// Slide 24: Conclusion -- Contributions and Limitations
 #slide[
   #slide-title[Conclusion -- Contributions and Limitations]
   #v(0.3em)
@@ -1600,20 +1833,29 @@ rsp = Add64(rsp,0x8)"))),
   ]
 
   #v(0.6em)
-  #let point-card(label, detail, fill, stroke-c) = block(
+  // `goal`: the promise from "Introducing Sunacchi" this card delivers,
+  // shown as a green tag next to the label
+  #let goal-tag(g) = box(
+    fill: rgb("#dcfce7"), stroke: 0.6pt + rgb("#16a34a"), radius: 3pt,
+    inset: (x: 0.3em, y: 0.12em), baseline: 0.15em,
+    text(size: 14pt, weight: "bold", fill: rgb("#166534"))[✓ #g],
+  )
+  #let point-card(label, detail, fill, stroke-c, goal: none) = block(
     width: 100%,
     fill: fill,
     stroke: 0.9pt + stroke-c,
     radius: 5pt,
-    inset: (x: 0.6em, y: 0.38em),
+    inset: (x: 0.6em, y: 0.3em),
   )[
-    #text(size: 18pt, weight: "bold")[#label] \
+    #text(size: 18pt, weight: "bold")[#label]#if goal != none [ #h(1fr) #goal-tag(goal)] \
     #text(size: 15pt, fill: rgb("#334155"))[#detail]
   ]
+  // each contribution with the goal it proves (none: no tag)
   #let contrib = (
-    ("SVEX", "semantic gadget IR: registers, memory, flags, instruction pointer"),
-    ("Semantic search", "describe a gadget by meaning, match up to equivalence"),
-    ("Coverage", "lifts 100% of Ropper's gadgets, 502% more than ropbot"),
+    ("SVEX", "gadget IR for registers, memory, flags and rip", "High fidelity"),
+    ("Semantic search", "describe a gadget by meaning, match up to equivalence", "Queryable"),
+    ("Coverage", "lifts 100% of Ropper's gadgets, 502% more than ropbot", "No gadget left behind"),
+    ("Open source", "the whole pipeline can be inspected and extended", "Open source"),
   )
   #let limits = (
     ("No chains yet", "finds gadgets, but does not assemble them"),
@@ -1631,38 +1873,31 @@ rsp = Add64(rsp,0x8)"))),
       column-gutter: 1em,
       align: top,
       [
-        #shown(nc > 0, text(size: 20pt, weight: "bold", fill: rgb("#1e40af"))[Contributions])
-        #v(0.3em)
-        #stack(dir: ttb, spacing: 0.45em, ..contrib.enumerate().map(((i, (t, d))) =>
-          shown(i < nc, point-card(t, d, rgb("#f0f9ff"), rgb("#bae6fd")))))
+        #stack(dir: ttb, spacing: 0.35em,
+          pad(bottom: 0.3em, shown(nc > 0, text(size: 20pt, weight: "bold", fill: rgb("#1e40af"))[Contributions])), ..contrib.enumerate().map(((i, (t, d, g))) =>
+          shown(i < nc, point-card(t, d, rgb("#f0f9ff"), rgb("#bae6fd"), goal: g))))
       ],
       [
-        #shown(nl > 0, text(size: 20pt, weight: "bold", fill: rgb("#9a3412"))[Limitations])
-        #v(0.3em)
-        #stack(dir: ttb, spacing: 0.35em, ..limits.enumerate().map(((i, (t, d))) =>
+        #stack(dir: ttb, spacing: 0.35em,
+          pad(bottom: 0.3em, shown(nl > 0, text(size: 20pt, weight: "bold", fill: rgb("#9a3412"))[Limitations])), ..limits.enumerate().map(((i, (t, d))) =>
           shown(i < nl, point-card(t, d, rgb("#fff7ed"), rgb("#fed7aa")))))
       ],
     )
   }
-  // 1: intro line; 2-4: one contribution per click; 5-8: one limitation
+  // 1: intro line; 2-5: one contribution per click; 6-9: one limitation
   // per click
   #only(1)[#columns-view(0, 0)]
   #only(2)[#columns-view(1, 0)]
   #only(3)[#columns-view(2, 0)]
   #only(4)[#columns-view(3, 0)]
-  #only(5)[#columns-view(3, 1)]
-  #only(6)[#columns-view(3, 2)]
-  #only(7)[#columns-view(3, 3)]
-  #only("8-")[#columns-view(3, 4)]
-
-  #todo[
-    on top of what you have, include again the basic features that motivated
-    the original research: open-source, flexible, queryable, etc. Link them to
-    SVEX / Semantic search, so that you prove your initial points.
-  ]
+  #only(5)[#columns-view(4, 0)]
+  #only(6)[#columns-view(4, 1)]
+  #only(7)[#columns-view(4, 2)]
+  #only(8)[#columns-view(4, 3)]
+  #only("9-")[#columns-view(4, 4)]
 ]
 
-// Slide 22: Conclusion -- Future Work
+// Slide 25: Conclusion -- Future Work
 #slide[
   #slide-title[Conclusion -- Future Work]
   // The row is centred vertically; one card appears per subslide
@@ -1671,6 +1906,19 @@ rsp = Add64(rsp,0x8)"))),
   #only(2)[#future-work-diagram(hidden: (2,))]
   #only("3-")[#future-work-diagram()]
   #v(1fr)
+]
+
+// References (no number in the slide comments: it is a backup slide)
+#slide[
+  #slide-title[References]
+  #v(0.3em)
+  #set text(size: 14pt)
+  #set par(spacing: 0.45em)
+  #columns(2, gutter: 1em)[
+    #for (i, (_, body)) in references.enumerate() {
+      grid(columns: (2.3em, 1fr), [\[#(i + 1)\]], body)
+    }
+  ]
 ]
 
 // Thank you slide

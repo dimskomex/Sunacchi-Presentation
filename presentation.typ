@@ -1580,6 +1580,12 @@ rsp = Add64(rsp,0x8)"))),
   #text(size: 42pt, weight: "bold")[
     LIVE DEMO!
   ]
+
+  #todo[
+    demo suggestion: give Sunacchi a skill, then ask an AI agent in plain
+    English for "a gadget that sets rdi from the stack and nothing else", and
+    let it write the Sunacchi query and find the gadget.
+  ]
 ]
 
 // Slide 21: Conclusion -- Contributions and Limitations

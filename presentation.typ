@@ -671,6 +671,11 @@
     #line(length: 100%, stroke: 1pt + rgb("#cbd5e1"))
 
     #text(font: "Crimson Text", size: 27pt, weight: "medium")[Dimitris Skondras Mexis]
+
+    #todo[
+      title: perhaps "Gadget Search Engine" may be more appropriate. Consider
+      avoiding the word "semantic".
+    ]
   ]
 ]
 
@@ -1289,6 +1294,12 @@ rsp = Add64(rsp,0x8)"))),
     ]
   ]]
   #v(1fr)
+  #todo[
+    possible: consider having a table with a few standard instructions
+    (include, exclude, reload, etc.) given to the search engine to get results.
+    The table can show the expressivity of Sunacchi as you are looking for
+    gadgets.
+  ]
 ]
 
 // Slide 14: Search Engine -- From Queries to SVEX
@@ -1364,6 +1375,12 @@ rsp = Add64(rsp,0x8)"))),
         *Fix:* also try equivalent forms of every statement in the lists.
       ]
     ]
+  ]
+
+  #todo[
+    how can the is_admin example succeed? The slide stops at the fix: show the
+    query again with the fix applied, and the gadget it now finds. This could
+    be done in the demo (or leave it here as a hook for the demo).
   ]
 ]
 

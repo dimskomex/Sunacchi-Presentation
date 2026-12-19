@@ -8,13 +8,15 @@
   footer-progress: false,
   footer-right: none,
   slide-counter: none,
+  // Smaller top/bottom margins than the theme's 2em, so content has room
+  config-page(margin: (top: 0.45cm, bottom: 1.1cm, x: 0.78cm)),
   footer: (self) => {
     block(
       width: 100%,
       fill: rgb("#0f172a"),
       inset: (x: 1em, y: 0.5em),
     )[
-      #set text(font: "Lato", size: 12pt, fill: white)
+      #set text(font: "Lato", size: 14pt, fill: white)
       #grid(
         columns: (1fr, 1fr, 1fr, auto),
         align(left)[Dimitris Skondras Mexis],
@@ -35,15 +37,15 @@
   inset: (x: 0.6em, y: 0.5em),
   radius: 2pt,
 )[
-  #set text(font: "Lato", size: 20pt, fill: white, weight: "bold")
+  #set text(font: "Lato", size: 30pt, fill: white, weight: "bold")
   #title
 ]
 
-#let info-box(body, width) = block(
+#let info-box(body, width, inset: 1em) = block(
   fill: rgb("#f8fafc"),
   stroke: rgb("#cbd5e1"),
   radius: 6pt,
-  inset: 1em,
+  inset: inset,
   width: width,
 )[#body]
 
@@ -122,17 +124,522 @@
 #let stage-box(body) = box(
   width: 3cm, height: 1.1cm, radius: 3pt,
   fill: rgb("#e8eef9"), stroke: 1pt + black,
-  align(center + horizon, text(size: 11pt, weight: "bold", body)),
+  align(center + horizon, text(size: 12pt, weight: "bold", body)),
 )
 
 #let data-box(body) = box(
   width: 2.1cm, height: 0.9cm, radius: 2pt,
   fill: luma(97%),
   stroke: (paint: luma(40%), thickness: 0.7pt, dash: "dashed"),
-  align(center + horizon, text(size: 9pt, body)),
+  align(center + horizon, text(size: 10pt, body)),
 )
 
-#let io(body) = text(size: 9pt, style: "italic", align(center, body))
+#let io(body) = text(size: 10pt, style: "italic", align(center, body))
+
+// Four-year CVE growth chart (horizontal bars, 2026 hatched as partial year).
+#let cve-chart(w: 11.5, h: 5.8) = canvas({
+  import draw: *
+  let data = (
+    (2016, 6517, "6,517", false),
+    (2020, 19222, "19,222", false),
+    (2024, 40704, "40,704", false),
+    (2026, 84553, "84,553", true),
+  )
+  let maxv = 90000
+  let x0 = 1.5
+  let x1 = w - 2.4
+  let bar-h = 0.72
+  let gap = 0.34
+  let top = h - 0.8
+  let bottom = 0.8
+  let plot-w = x1 - x0
+
+  // gridlines and scale
+  for v in (0, 20000, 40000, 60000, 80000) {
+    let x = x0 + plot-w * v / maxv
+    line((x, bottom), (x, top), stroke: (paint: luma(88%), thickness: 0.6pt, dash: "dashed"))
+    content((x, bottom - 0.2), text(size: 14pt, fill: luma(45%), if v == 0 [0] else [#(v / 1000)k]), anchor: "north")
+  }
+  line((x0, bottom), (x0, top), stroke: 0.8pt + rgb("#475569"))
+
+  for (i, (year, v, txt, partial)) in data.enumerate() {
+    let y1 = top - i * (bar-h + gap)
+    let y0 = y1 - bar-h
+    let xb = x0 + plot-w * v / maxv
+    if partial {
+      rect((x0, y0), (xb, y1), fill: rgb("#ffedd5"), stroke: 0.8pt + rgb("#c2410c"))
+      // diagonal hatch inside the 2026 bar
+      let spacing = 0.25
+      let bmin = y0 - xb
+      let bmax = y1 - x0
+      let steps = int((bmax - bmin) / spacing)
+      for k in range(steps + 1) {
+        let b = bmin + k * spacing
+        let xl = calc.max(x0, y0 - b)
+        let xr = calc.min(xb, y1 - b)
+        if xr > xl + 0.01 {
+          line((xl, xl + b), (xr, xr + b), stroke: 0.7pt + rgb("#ea580c"))
+        }
+      }
+    } else {
+      rect((x0, y0), (xb, y1), fill: rgb("#64748b"), stroke: none)
+    }
+    content((x0 - 0.15, (y0 + y1) / 2), text(size: 15pt, weight: "bold", fill: if partial { rgb("#c2410c") } else { rgb("#0f172a") }, str(year)), anchor: "east")
+    content((xb + 0.12, (y0 + y1) / 2), text(size: 14pt, weight: if partial { "bold" } else { "regular" }, fill: if partial { rgb("#c2410c") } else { rgb("#0f172a") }, txt + if partial { " *" } else { "" }), anchor: "west")
+  }
+})
+
+// Horizontal flow with four equal-height nodes and a mitigation note
+// under "Exploitable?". Nodes whose index is in `hidden` keep their place
+// but are not shown (the note belongs to node 2).
+#let motivation-flow(hidden: ()) = layout(size => {
+  let nodes = (
+    ("Bug", "exists in the code", rgb("#fee2e2"), rgb("#dc2626")),
+    ("Found in minutes", "agentic tools", rgb("#e0f2fe"), rgb("#0284c7")),
+    ("Exploitable?", "can an attacker use it?", rgb("#ffedd5"), rgb("#ea580c")),
+    ("Know the impact", "fix and verify robustness", rgb("#dcfce7"), rgb("#16a34a")),
+  )
+  let n = nodes.len()
+  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
+  let aw = measure(arrow).width
+  let gap = 0.15cm
+  let bw = (size.width - (n - 1) * (aw + 2 * gap)) / n
+  let node((title, sub, fill, stroke-c), h) = block(
+    width: bw, height: h, radius: 6pt, inset: 0.6em, fill: fill, stroke: 1pt + stroke-c,
+    align(center + horizon)[
+      #text(size: 20pt, weight: "bold", fill: rgb("#0f172a"))[#title]
+      #v(0.2em)
+      #text(size: 16pt, fill: rgb("#334155"))[#sub]
+    ],
+  )
+  let h = calc.max(3.6cm, nodes.map(nd => measure(node(nd, auto)).height).fold(0pt, calc.max))
+  let show-if(i, x) = if i in hidden { hide(x) } else { x }
+  let cells = ()
+  for (i, nd) in nodes.enumerate() {
+    if i > 0 { cells.push(show-if(i, align(center + horizon, arrow))) }
+    cells.push(show-if(i, node(nd, h)))
+  }
+  let cols = range(2 * n - 1).map(i => if calc.even(i) { bw } else { aw })
+  grid(columns: cols, column-gutter: gap, ..cells)
+
+  // dotted connector and note under "Exploitable?"
+  let xc = 2 * (bw + aw + 2 * gap) + bw / 2
+  let note-w = 9.5cm
+  let link-h = 0.6cm
+  show-if(2, block(width: 100%, spacing: 0pt, {
+    place(dx: xc, line(end: (0pt, link-h),
+      stroke: (paint: rgb("#c2410c"), thickness: 0.8pt, dash: "dotted")))
+    v(link-h)
+    pad(left: calc.min(xc - note-w / 2, size.width - note-w), block(
+      width: note-w, radius: 4pt, inset: 0.5em, fill: rgb("#fff7ed"),
+      stroke: (paint: rgb("#fb923c"), thickness: 0.8pt, dash: "dashed"),
+      align(center, text(size: 16pt, fill: rgb("#7c2d12"))[
+        ASLR · DEP · PIE · stack canaries \
+        bypassed by info leak + code reuse
+      ]),
+    ))
+  }))
+})
+
+// Four-milestone timeline for previous work: an axis with year markers
+// above a row of equal-height cards (heights follow the content).
+// Milestones whose index is in `hidden` keep their place but are not shown.
+#let previous-work-timeline(hidden: ()) = layout(size => {
+  let mile = (
+    (year: "2011", name: "Q", authors: "Schwartz et al.", body: [First end-to-end ROP chain generator.]),
+    (year: "2021", name: "MAJORCA", authors: "Nurmukhametov et al.", body: [Architecture-agnostic payloads; *rop-benchmark*.]),
+    (year: "2022", name: "RiscyROP", authors: "Cloosters et al.", body: [Gadget finding on *RISC-V* and *ARM64*.]),
+    (year: "2026", name: "ropbot", authors: "Zeng et al.", body: [*ROPBlocks*: graph search from $O(2^n)$ to $O(n)$; beats open-source tools.]),
+  )
+  let n = mile.len()
+  let gap = 0.45cm
+  let cw = (size.width - (n - 1) * gap) / n
+  let card-body(m) = {
+    let hot = m.name == "ropbot"
+    text(size: 18pt, weight: "bold", fill: if hot { rgb("#c2410c") } else { rgb("#0f172a") })[#m.name]
+    if hot {
+      h(0.4em)
+      box(fill: rgb("#ea580c"), inset: (x: 0.3em, y: 0.15em), radius: 2pt,
+        text(size: 14pt, fill: white, weight: "bold")[SOTA])
+    }
+    linebreak()
+    text(size: 14pt, fill: luma(45%))[#m.authors]
+    v(0.1em)
+    text(size: 18pt)[#m.body]
+  }
+  let card(m, h) = {
+    let hot = m.name == "ropbot"
+    block(
+      width: cw, height: h, radius: 5pt, inset: 0.45em,
+      fill: if hot { rgb("#fff7ed") } else { rgb("#eff6ff") },
+      stroke: 1pt + if hot { rgb("#ea580c") } else { rgb("#3b82f6") },
+      card-body(m),
+    )
+  }
+  let h = mile.map(m => measure(card(m, auto)).height).fold(0pt, calc.max)
+
+  // axis: year labels, a horizontal line, a dot and a connector per card
+  let axis-h = 1.35cm
+  let line-y = 0.95cm
+  block(width: size.width, height: axis-h, spacing: 0pt, {
+    place(dy: line-y, line(length: 100%, stroke: 1.4pt + rgb("#64748b")))
+    for (i, m) in mile.enumerate() {
+      if i in hidden { continue }
+      let xc = cw / 2 + i * (cw + gap)
+      let hot = m.name == "ropbot"
+      place(dx: xc - 2cm, dy: 0cm, box(width: 4cm, align(center,
+        text(size: 18pt, weight: "bold", fill: if hot { rgb("#c2410c") } else { rgb("#0f172a") }, m.year))))
+      place(dx: xc, dy: line-y, line(end: (0pt, axis-h - line-y), stroke: 0.9pt + rgb("#64748b")))
+      place(dx: xc - 4pt, dy: line-y - 4pt, circle(radius: 4pt, fill: rgb("#0f172a")))
+    }
+  })
+  grid(columns: (cw,) * n, column-gutter: gap,
+    ..mile.enumerate().map(((i, m)) => if i in hidden { hide(card(m, h)) } else { card(m, h) }))
+})
+
+// A short gadget chain ending in ret, followed by the next gadget.
+#let gadget-chain-diagram() = align(center, scale(127%, reflow: false, canvas({
+  import draw: *
+  let arrow = (mark: (end: "stealth", fill: rgb("#334155")), stroke: 1pt + rgb("#334155"))
+  let chip(x0, x1, code) = {
+    rect((x0, 1.85), (x1, 2.9), radius: 4pt, fill: rgb("#f1f5f9"), stroke: 0.9pt + rgb("#64748b"))
+    content(((x0 + x1) / 2, 2.375), text(size: 15pt, raw(code)))
+  }
+  chip(0.3, 3.2, "pop rdi")
+  chip(3.6, 6.5, "pop rsi")
+  chip(6.9, 9.5, "ret")
+  line((3.25, 2.375), (3.55, 2.375), ..arrow)
+  line((6.55, 2.375), (6.85, 2.375), ..arrow)
+  content((4.9, 3.18), text(size: 11.5pt, fill: luma(50%))[existing bytes in the binary], anchor: "south")
+  line((0.3, 1.5), (9.5, 1.5), stroke: 1pt + rgb("#64748b"))
+  line((0.3, 1.65), (0.3, 1.5), stroke: 1pt + rgb("#64748b"))
+  line((9.5, 1.65), (9.5, 1.5), stroke: 1pt + rgb("#64748b"))
+  content((4.9, 1.32), text(size: 12pt)[*One gadget:* instructions ending in a control transfer], anchor: "north")
+  line((9.8, 2.375), (14.2, 2.375), ..arrow)
+  content((12.0, 2.56), text(size: 12pt, style: "italic", fill: luma(45%))[address on stack], anchor: "south")
+  rect((14.5, 1.85), (20.7, 2.9), radius: 4pt, fill: rgb("#fff7ed"), stroke: (paint: rgb("#fb923c"), thickness: 0.9pt, dash: "dashed"))
+  content((17.6, 2.375), text(size: 14pt, fill: rgb("#7c2d12"))[next gadget])
+  content((17.6, 1.45), text(size: 12pt, fill: luma(45%))[chained without injecting code], anchor: "north")
+})))
+
+// Threat model as three equal-height panels: given inputs, target
+// assumptions, Sunacchi output; an out-of-scope banner underneath.
+#let threat-model-diagram() = layout(size => {
+  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
+  let aw = measure(arrow).width
+  let gap = 0.15cm
+  // the middle panel is wider so its rows stay on one line
+  let pw = (size.width - 2 * aw - 4 * gap) / 3.3
+  let pws = (pw, pw * 1.3, pw)
+  let title(body, fill: rgb("#0f172a")) = text(size: 20pt, weight: "bold", fill: fill, body)
+  let item(head, detail) = [
+    #text(size: 18pt, weight: "bold")[#head] \
+    #text(size: 16pt, fill: luma(40%))[#detail]
+  ]
+  let panels = (
+    (
+      fill: rgb("#fff7ed"),
+      stroke: (paint: rgb("#fb923c"), thickness: 1pt, dash: "dashed"),
+      body: [
+        #title(fill: rgb("#9a3412"))[Given (out of scope)]
+        #v(0.3em)
+        #item[Memory-corruption bug][controls the stack pointer]
+        #v(0.3em)
+        #item[Information leak][leaks stack, heap, libc addresses]
+      ],
+    ),
+    (
+      fill: rgb("#f8fafc"),
+      stroke: 1pt + rgb("#cbd5e1"),
+      body: [
+        #title[Target binary]
+        #v(0.3em)
+        #grid(
+          columns: (auto, 1fr), column-gutter: 0.5em, row-gutter: 0.8em,
+          align: left + horizon,
+          ..(
+            ([DEP on], [reuse existing code]),
+            ([PIE off], [fixed addresses]),
+            ([No canaries], [no CFI, CET, PAC]),
+            ([Readable], [attacker can read it]),
+          ).map(((k, d)) => (text(size: 18pt, weight: "bold", k), text(size: 16pt, fill: luma(40%), d))).flatten()
+        )
+      ],
+    ),
+    (
+      fill: rgb("#f8fafc"),
+      stroke: 1pt + rgb("#cbd5e1"),
+      body: [
+        #title[Sunacchi]
+        #v(0.3em)
+        #text(size: 18pt)[Analyses the binary in isolation.]
+        #v(0.3em)
+        #align(center, box(fill: rgb("#0f172a"), radius: 4pt, inset: (x: 0.8em, y: 0.4em),
+          text(size: 18pt, weight: "bold", fill: white)[gadgets + addresses]))
+        #v(0.3em)
+        #align(center, text(size: 16pt, fill: luma(40%))[same for local and remote attackers])
+      ],
+    ),
+  )
+  let panel(p, w, h) = block(width: w, height: h, radius: 6pt, inset: 0.6em,
+    fill: p.fill, stroke: p.stroke, p.body)
+  let h = panels.enumerate().map(((i, p)) => measure(panel(p, pws.at(i), auto)).height).fold(0pt, calc.max)
+  let cells = ()
+  for (i, p) in panels.enumerate() {
+    if i > 0 { cells.push(align(center + horizon, arrow)) }
+    cells.push(panel(p, pws.at(i), h))
+  }
+  grid(columns: (pws.at(0), aw, pws.at(1), aw, pws.at(2)), column-gutter: gap, ..cells)
+
+  v(0.6em)
+  block(width: 100%, radius: 5pt, inset: 0.5em, fill: rgb("#f8fafc"),
+    stroke: (paint: rgb("#94a3b8"), thickness: 0.8pt, dash: "dashed"),
+    align(center, text(size: 18pt)[
+      *Also out of scope:* building the chain from the gadgets
+    ]))
+})
+
+// Gadget finder interface: executable + config -> Ropper -> gadget list.
+#let gadget-finder-diagram() = align(center, scale(120%, reflow: false, canvas({
+  import draw: *
+  let arrow = (mark: (end: "stealth", fill: rgb("#334155")), stroke: 1.1pt + rgb("#334155"))
+
+  // input
+  rect((0.2, 1.7), (5.8, 3.9), radius: 5pt, fill: rgb("#e8eef9"), stroke: 1pt + rgb("#1e3a8a"))
+  content((3.0, 3.18), text(size: 15pt, weight: "bold")[Executable + Config])
+  content((3.0, 2.55), text(size: 12pt, fill: luma(45%))[target binary + parameters])
+
+  line((6.0, 2.8), (7.3, 2.8), ..arrow)
+
+  // Ropper
+  rect((7.5, 1.2), (13.9, 4.4), radius: 5pt, fill: rgb("#0f172a"), stroke: 1pt + rgb("#0f172a"))
+  content((10.7, 3.62), text(size: 18pt, weight: "bold", fill: white)[Ropper])
+  content((10.7, 3.08), text(size: 12pt, fill: luma(85%))[gadget finder])
+  rect((8.35, 1.55), (13.05, 2.25), radius: 4pt, fill: rgb("#fb923c"), stroke: none)
+  content((10.7, 1.9), text(size: 12pt, weight: "bold", fill: rgb("#431407"))[≤ 5 instructions / gadget])
+
+  line((14.1, 2.8), (15.5, 2.8), ..arrow)
+
+  // output
+  rect((15.7, 1.7), (22.6, 3.9), radius: 5pt, fill: rgb("#f8fafc"), stroke: 1pt + rgb("#cbd5e1"))
+  content((16.05, 3.45), text(size: 12pt, weight: "bold", fill: luma(40%))[list of (address, assembly)], anchor: "west")
+  content((16.05, 2.82), text(size: 12pt, raw("0x401000  pop rdi; ret")), anchor: "west")
+  content((16.05, 2.35), text(size: 12pt, raw("0x401004  pop rsi; pop r15; ret")), anchor: "west")
+})))
+
+// Binary lifter overview as a four-stage pipeline of equal-height boxes.
+// Stages whose index is in `hidden` keep their place but are not shown.
+#let lifter-overview-diagram(hidden: ()) = layout(size => {
+  let stages = (
+    ("VEX IR", ("Valgrind IR,", "used by angr"), rgb("#f1f5f9"), rgb("#64748b")),
+    ("SVEX IR", ("fewer instructions,", "same information"), rgb("#e0f2fe"), rgb("#0284c7")),
+    ("+ Flags", ("features VEX", "leaves implicit"), rgb("#f3e8ff"), rgb("#9333ea")),
+    ("Optimizations", ("copy propagation", "temporary elimination", "dead-code elimination", "algebraic simplification"), rgb("#dcfce7"), rgb("#16a34a")),
+  )
+  let n = stages.len()
+  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
+  let aw = measure(arrow).width
+  let gap = 0.2cm
+  // the Optimizations box is wider so its full names fit on one line each
+  let weights = (0.9, 1.08, 0.9, 1.55)
+  let unit = (size.width - (n - 1) * (aw + 2 * gap)) / weights.sum()
+  let bws = weights.map(w => w * unit)
+  let stage((title, lines, fill, stroke-c), bw, h) = block(
+    width: bw, height: h, radius: 6pt, inset: 0.8em, fill: fill, stroke: 1pt + stroke-c,
+    align(center + horizon)[
+      #text(size: 22pt, weight: "bold")[#title]
+      #v(0.4em)
+      // a box with several items (Optimizations) gets a bulleted list,
+      // left-aligned inside the centred box
+      #text(size: 18pt, fill: rgb("#334155"), if lines.len() > 2 {
+        box(align(left, list(spacing: 0.35em, indent: 0pt, ..lines)))
+      } else {
+        lines.join(linebreak())
+      })
+    ],
+  )
+  let h = calc.max(5cm, stages.enumerate().map(((i, st)) => measure(stage(st, bws.at(i), auto)).height).fold(0pt, calc.max))
+  let cells = ()
+  for (i, st) in stages.enumerate() {
+    let show-it(x) = if i in hidden { hide(x) } else { x }
+    if i > 0 { cells.push(show-it(align(center + horizon, arrow))) }
+    cells.push(show-it(stage(st, bws.at(i), h)))
+  }
+  let cols = range(2 * n - 1).map(i => if calc.even(i) { bws.at(int(i / 2)) } else { aw })
+  grid(columns: cols, column-gutter: gap, ..cells)
+})
+
+// Search engine filter: database -> include gate -> exclude gate -> matches.
+#let search-filter-diagram() = align(center, scale(118%, reflow: false, canvas({
+  import draw: *
+  let arrow = (mark: (end: "stealth", fill: rgb("#334155")), stroke: 1pt + rgb("#334155"))
+  let panel(x0, x1, fill, stroke-c) = rect(
+    (x0, 1.05), (x1, 3.35), radius: 5pt, fill: fill, stroke: 1pt + stroke-c,
+  )
+
+  // database
+  panel(0.2, 5.3, rgb("#f8fafc"), rgb("#cbd5e1"))
+  content((2.75, 2.75), text(size: 15pt, weight: "bold")[Database $D$])
+  content((2.75, 2.05), text(size: 12pt)[#raw("(address, assembly, SVEX)")])
+
+  line((5.45, 2.2), (6.75, 2.2), ..arrow)
+
+  // include gate
+  panel(6.9, 11.5, rgb("#ecfdf5"), rgb("#16a34a"))
+  content((9.2, 2.75), text(size: 15pt, weight: "bold", fill: rgb("#166534"))[Include list $I$])
+  content((9.2, 2.05), text(size: 12pt, fill: rgb("#166534"))[all must match])
+
+  line((11.65, 2.2), (12.95, 2.2), ..arrow)
+
+  // exclude gate
+  panel(13.1, 18.1, rgb("#fef2f2"), rgb("#dc2626"))
+  content((15.6, 2.75), text(size: 15pt, weight: "bold", fill: rgb("#991b1b"))[Exclude list $E$])
+  content((15.6, 2.05), text(size: 12pt, fill: rgb("#991b1b"))[none may match])
+
+  line((18.25, 2.2), (19.45, 2.2), ..arrow)
+
+  // output
+  rect((19.5, 1.05), (23.0, 3.35), radius: 5pt, fill: rgb("#0f172a"), stroke: 1pt + rgb("#0f172a"))
+  content((21.25, 2.65), text(size: 18pt, weight: "bold", fill: white)[$D'$])
+  content((21.25, 1.9), text(size: 12pt, fill: luma(85%))[matching gadgets])
+})))
+
+// Translate a query into SVEX, with visual annotations for casts.
+// `step` 1: the query; 2: its SVEX form; 3: the zero-extension note (and its
+// highlight); 4: the truncation note. Hidden parts are drawn transparent so
+// nothing moves between steps.
+#let query-svex-diagram(step: 4) = align(center, scale(110%, reflow: false, canvas({
+  import draw: *
+  let vis(c, on) = if on { c } else { c.transparentize(100%) }
+  let arrow(on) = (mark: (end: "stealth", fill: vis(rgb("#334155"), on)), stroke: 1pt + vis(rgb("#334155"), on))
+  let dotted(c, on) = (mark: (end: "stealth", fill: vis(c, on)), stroke: (paint: vis(c, on), thickness: 0.9pt, dash: "dotted"))
+  let s2 = step >= 2
+  let s3 = step >= 3
+  let s4 = step >= 4
+  let hl(c, on, code) = box(fill: vis(c, on), inset: (x: 1.5pt, y: 1pt), radius: 1pt, raw(code))
+
+  // input query
+  rect((5.0, 6.55), (17.5, 7.65), radius: 5pt, fill: rgb("#e8eef9"), stroke: 1pt + rgb("#1e3a8a"))
+  content((11.25, 7.1), text(size: 16pt, raw("eax = eax + ebx")))
+  content((11.25, 7.82), text(size: 14pt, fill: luma(45%))[query in the include list], anchor: "south")
+  line((11.25, 6.45), (11.25, 5.98), ..arrow(s2))
+
+  // SVEX expression with highlighted pieces
+  rect((0.7, 4.85), (21.8, 5.95), radius: 5pt, fill: vis(rgb("#f8fafc"), s2), stroke: 1pt + vis(rgb("#cbd5e1"), s2))
+  content((11.25, 5.4), text(size: 15.5pt, fill: vis(black, s2))[#raw("rax = ")#hl(rgb("#fde68a"), s3, "32Uto64")#raw("(Add32(")#hl(rgb("#bfdbfe"), s4, "64to32(rax)")#raw(", ")#hl(rgb("#bfdbfe"), s4, "64to32(rbx)")#raw("))")])
+
+  // annotation: 32-bit result zero-extended
+  rect((0.7, 1.35), (10.9, 4.35), radius: 5pt, fill: vis(rgb("#fffbeb"), s3), stroke: 1pt + vis(rgb("#f59e0b"), s3))
+  content((5.8, 2.85), box(width: 9.3cm, inset: 0pt, align(left)[
+    #text(size: 14pt, fill: vis(black, s3))[
+      #text(weight: "bold", fill: vis(rgb("#92400e"), s3))[32-bit result → zero-extended] \
+      `32Uto64(...)` stores the result in the lower 32 bits of `rax`;
+      the upper 32 bits become zero.
+    ]
+  ]))
+  line((8.4, 4.38), (7.6, 4.85), ..dotted(rgb("#d97706"), s3))
+
+  // annotation: operands use only lower 32 bits
+  rect((11.6, 1.35), (21.8, 4.35), radius: 5pt, fill: vis(rgb("#eff6ff"), s4), stroke: 1pt + vis(rgb("#3b82f6"), s4))
+  content((16.7, 2.85), box(width: 9.3cm, inset: 0pt, align(left)[
+    #text(size: 14pt, fill: vis(black, s4))[
+      #text(weight: "bold", fill: vis(rgb("#1e40af"), s4))[Only the lower 32 bits are used] \
+      `64to32(rax)` and `64to32(rbx)` truncate both operands before
+      the 32-bit addition.
+    ]
+  ]))
+  line((14.3, 4.38), (15.1, 4.85), ..dotted(rgb("#2563eb"), s4))
+})))
+
+// Future work roadmap: three equal-height cards connected by arrows.
+// Cards whose index is in `hidden` keep their place but are not shown,
+// so the row can be revealed one card at a time.
+#let future-work-diagram(hidden: ()) = layout(size => {
+  let cards = (
+    ("1", "Chain generation", ("SVEX model of syscall", "search across gadgets"), rgb("#eff6ff"), rgb("#3b82f6"), "under way"),
+    ("2", "More architectures", ("Ropper + VEX are portable", "extend SVEX to RISC"), rgb("#f0fdf4"), rgb("#22c55e"), none),
+    ("3", "From bug to exploit", ("bug-finding tools (e.g. AFL++)", "use Sunacchi's API to exploit", "programs directly"), rgb("#fff7ed"), rgb("#fb923c"), none),
+  )
+  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
+  let aw = measure(arrow).width
+  let gap = 0.25cm
+  let cw = (size.width - 2 * aw - 4 * gap) / 3
+  let card((num, title, lines, fill, stroke-c, badge), h) = block(
+    width: cw, height: h, radius: 6pt, inset: 0.8em, fill: fill, stroke: 1pt + stroke-c,
+    align(center)[
+      #box(width: 1.6em, height: 1.6em, radius: 50%, fill: rgb("#0f172a"),
+        align(center + horizon, text(size: 16pt, weight: "bold", fill: white, num)))
+      #v(0.2em)
+      #text(size: 20pt, weight: "bold")[#title]
+      #v(0.2em)
+      #text(size: 16pt, fill: rgb("#334155"), lines.join(linebreak()))
+      #if badge != none {
+        v(0.2em)
+        box(fill: rgb("#fed7aa"), radius: 3pt, inset: (x: 0.4em, y: 0.2em),
+          text(size: 14pt, weight: "bold", fill: rgb("#9a3412"), upper(badge)))
+      }
+    ],
+  )
+  let h = cards.map(c => measure(card(c, auto)).height).fold(0pt, calc.max)
+  let cells = ()
+  for (i, c) in cards.enumerate() {
+    let show-it(x) = if i in hidden { hide(x) } else { x }
+    if i > 0 { cells.push(show-it(align(center + horizon, arrow))) }
+    cells.push(show-it(card(c, h)))
+  }
+  grid(columns: (cw, aw, cw, aw, cw), column-gutter: gap, ..cells)
+})
+
+// Flags from `calc`: the instruction feeds `calc`, which fans out to the
+// four flags. Only the first `n-flags` flags are shown; `callout` shows the
+// note on Add33. Hidden parts are drawn transparent so nothing moves.
+#let calc-flags-diagram(n-flags: 4, callout: true) = align(center, scale(115%, reflow: true, canvas({
+  import draw: *
+  let ink = rgb("#334155")
+  let vis(c, on) = if on { c } else { c.transparentize(100%) }
+  let arrow(on) = (mark: (end: "stealth", fill: vis(ink, on)), stroke: 1pt + vis(ink, on))
+  let wire(on) = 1pt + vis(ink, on)
+
+  // instruction and calc sit left of centre, leaving room for the note
+  let cx = 8.6
+  let bx0 = cx - 5.25
+  let bx1 = cx + 5.25
+  rect((bx0, 5.7), (bx1, 6.8), radius: 5pt, fill: rgb("#e8eef9"), stroke: 1pt + rgb("#1e3a8a"))
+  content((cx, 6.25), text(size: 18pt, raw("add dword ptr [rbp+0xf], esi")))
+  line((cx, 5.65), (cx, 4.95), ..arrow(true))
+
+  // calc
+  rect((bx0, 3.8), (bx1, 4.9), radius: 5pt, fill: rgb("#0f172a"), stroke: none)
+  content((cx, 4.35), text(size: 18pt, fill: white, raw("calc = Add33([rbp+0xf], esi)")))
+
+  // flags
+  let flags = (
+    ("ZF", "low 32 bits = 0", rgb("#e0f2fe"), rgb("#0284c7")),
+    ("SF", "bit 31 (sign)", rgb("#f3e8ff"), rgb("#9333ea")),
+    ("OF", "signed overflow", rgb("#fee2e2"), rgb("#dc2626")),
+    ("CFout", "bit 32 (carry)", rgb("#dcfce7"), rgb("#16a34a")),
+  )
+  line((cx, 3.8), (cx, 3.2), stroke: wire(n-flags > 0))
+  for (i, (name, cap, fill, stroke-c)) in flags.enumerate() {
+    let on = i < n-flags
+    let xc = 2.875 + i * 5.75
+    line((cx, 3.2), (xc, 3.2), stroke: wire(on))
+    line((xc, 3.2), (xc, 2.4), ..arrow(on))
+    rect((xc - 2.2, 1.3), (xc + 2.2, 2.35), radius: 5pt, fill: vis(fill, on), stroke: 1pt + vis(stroke-c, on))
+    content((xc, 1.825), text(size: 20pt, weight: "bold", fill: vis(black, on), raw(name)))
+    content((xc, 1.1), text(size: 16pt, fill: vis(rgb("#334155"), on), cap), anchor: "north")
+  }
+
+  // note on Add33, beside calc
+  let dash(c) = (paint: vis(c, callout), thickness: 0.9pt, dash: "dashed")
+  let nx0 = bx1 + 0.8
+  line((bx1 + 0.05, 4.35), (nx0 - 0.05, 4.35), stroke: dash(rgb("#d97706")))
+  rect((nx0, 3.6), (23.0, 5.1), radius: 5pt, fill: vis(rgb("#fffbeb"), callout), stroke: dash(rgb("#f59e0b")))
+  content(((nx0 + 23.0) / 2, 4.35), text(size: 16pt, fill: vis(black, callout))[
+    #text(size: 18pt, weight: "bold", fill: vis(rgb("#92400e"), callout), raw("Add33")): one bit wider \
+    so bit 32 keeps the carry
+  ])
+})))
 
 // Highlighted IR listing (used for the VEX IR examples)
 #let ir-colors = (
@@ -145,7 +652,7 @@
 
 // `lines` is an array of (text, kind) pairs; kind is `none` or a key of ir-colors
 #let ir-block(lines) = info-box(
-  stack(
+  text(size: 14pt, stack(
     spacing: 0pt,
     ..lines.map(((txt, kind)) => block(
       width: 100%,
@@ -154,8 +661,9 @@
       inset: (x: 0.3em, y: 0.15em),
       raw(if txt == "" { " " } else { txt }),
     )),
-  ),
+  )),
   100%,
+  inset: 0.5em,
 )
 
 #let ir-legend = {
@@ -165,7 +673,7 @@
     radius: 3pt,
     label,
   )
-  set text(size: 11pt)
+  set text(size: 14pt)
   item("reg", [register]); h(0.5em)
   item("sp", [stack pointer]); h(0.5em)
   item("mem", [memory]); h(0.5em)
@@ -188,236 +696,272 @@
   ]
 ]
 
-// Slide 1
+// Slide 1: Motivation -- Bugs Keep Growing
 #slide[
-  #slide-title[Motivation -- Software Robustness]
-  #v(0.2em)
-  #pad(left: 0.5em)[
-    Modern mitigations such as ASLR, DEP, PIE, and stack canaries,
-    however effective they are, still cannot stop
-    attackers from creating and running malicious code. In reality,
-    an experienced attacker can bypass all these mitigations by combining
-    information leaks with *code-reuse attacks*.
-  ]
+  #slide-title[Motivation -- Bugs Keep Growing]
+  #v(0.5em)
+  // Boxes on the right whose index is in `hidden` keep their place but are
+  // not shown, so they can appear one per subslide after the chart
+  #let bugs-grid(hidden: ()) = {
+    let boxes = (
+      block(width: 100%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.65em)[
+        #text(size: 32pt, weight: "bold", fill: rgb("#c2410c"))[13×]
+        #v(-0.1em)
+        #text(size: 18pt)[more CVE records in 2026 than in 2016]
+      ],
+      block(width: 100%, fill: white, stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.65em)[
+        #text(size: 18pt)[
+          Agentic tools find bugs in *minutes*; engineers cannot check
+          them by hand.
+        ]
+      ],
+      block(width: 100%, fill: rgb("#fff7ed"), stroke: rgb("#fb923c"), radius: 6pt, inset: 0.65em)[
+        #text(size: 18pt)[
+          *Automating exploitation* is essential: it shows which bugs
+          can really be exploited, and what that means for robustness.
+        ]
+      ],
+    )
+    grid(
+      columns: (1.12fr, 0.88fr),
+      column-gutter: 1em,
+      align: left + horizon,
+      [
+        #cve-chart(w: 14.5, h: 5.4)
+        #v(-0.1em)
+        #text(size: 14pt, fill: luma(45%))[
+          CVE records published per year (NVD; 2026 data through 18 October).
 
-  #pause
-  #v(0.2em)
-  #pad(left: 0.5em)[
-    Until recently, the difficult part was finding the bug,
-    not writing the exploit.
-  ]
-
-  #pause
-  #v(0.4em)
-  #pad(left: 0.5em)[
-    In the last *two years*, things have changed radically
-    because of agentic tools. Now, a bug in code can
-    be found in only a few minutes using a good prompt or a skill
-    running on a sophisticated model.
-  ]
-
-  #pause
-  #v(0.2em)
-  #pad(left: 0.5em)[
-    For these reasons, *automating exploits* is essential: it shows software
-    engineers which bugs can really be exploited, so they can fix them and be
-    more confident about the robustness of their system.
-  ]
+          The hatched bar is a partial year.
+        ]
+      ],
+      stack(
+        dir: ttb,
+        spacing: 0.65em,
+        ..boxes.enumerate().map(((i, b)) => if i in hidden { hide(b) } else { b }),
+      ),
+    )
+  }
+  // Subslide 1 is the chart alone; then one box per subslide
+  #only(1)[#bugs-grid(hidden: (0, 1, 2))]
+  #only(2)[#bugs-grid(hidden: (1, 2))]
+  #only(3)[#bugs-grid(hidden: (2,))]
+  #only("4-")[#bugs-grid()]
 ]
 
-// Slide 2
+// Slide 2: Motivation -- From Bug to Impact
+#slide[
+  #slide-title[Motivation -- From Bug to Impact]
+  #v(0.4em)
+  #pad(left: 0.3em)[
+    #text(size: 18pt, fill: luma(35%))[
+      From a bug to a decision: can an attacker actually use it?
+    ]
+  ]
+  #v(0.6em)
+  // One node per subslide (the note comes with "Exploitable?"), then the
+  // closing box
+  #only(1)[#motivation-flow(hidden: (1, 2, 3))]
+  #only(2)[#motivation-flow(hidden: (2, 3))]
+  #only(3)[#motivation-flow(hidden: (3,))]
+  #only("4-")[#motivation-flow()]
+
+  #v(1fr)
+  #uncover("5-")[#align(center)[
+    #block(width: 92%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.7em)[
+      #text(size: 18pt)[
+        With bugs arriving in the thousands, *automated exploitation* tells
+        engineers which ones affect their system's robustness.
+      ]
+    ]
+  ]]
+  #v(0.6em)
+]
+
+// Slide 3: Motivation -- Previous Work
 #slide[
   #slide-title[Motivation -- Previous Work]
-  #v(0.2em)
-  #pad(left: 0.5em)[
-    The automation of code-reuse attacks has been an open problem for 15 years.
-    Some of the most important contributions are:
-    #pad(left: 0.5em)[
-      #pause
-      - Q #emph[Edward J. Schwartz et al.] (2011):
-        the first end-to-end system that generates ROP chains.
-      #pause
-      - MAJORCA #emph[Nurmukhametov et al.] (2021):
-        architecture-agnostic ROP/JOP payloads; introduced *rop-benchmark*.
-      #pause
-      - RiscyROP #emph[Cloosters et al.] (2022):
-        gadget finding on *RISC-V* and *ARM64*, where no return instruction exists.
-    ]
-
-    #pause
-    
-    #v(0.5em)
-    #pad(left: 0.5em)[
-      And the #emph[Oscar] goes to
-      #pause
-      *ropbot* #emph[Kyle Zeng et al.] (2026):
-      built on top of angrop, it outperforms
-      all open source alternatives. It introduced *ROPBlocks*, which reduce
-      the graph-search complexity from $O(2^n)$ to $O(n)$.
-    ]
+  #v(0.3em)
+  #text(size: 18pt, fill: luma(35%))[
+    Automating code-reuse attacks has been an open problem for 15 years.
   ]
+  #v(0.4em)
+  // One milestone appears per subslide, then the closing line
+  #only(1)[#previous-work-timeline(hidden: (1, 2, 3))]
+  #only(2)[#previous-work-timeline(hidden: (2, 3))]
+  #only(3)[#previous-work-timeline(hidden: (3,))]
+  #only("4-")[#previous-work-timeline()]
+
+  #uncover("5-")[#align(center)[
+    #text(size: 18pt)[
+      Each generation widened coverage; *ropbot* is today's state of the art.
+    ]
+  ]]
 ]
 
-// Slide 3
+// Slide 4: Motivation -- Limitations and Our Goal
 #slide[
-  #slide-title[Motivation -- Limitations and Our Work]
+  #slide-title[Motivation -- Limitations and Our Goal]
   #v(0.2em)
 
   // The banner only (the dark background is clipped away), top right,
   // in the margin above the title bar
   #let banner-w = 6cm
-  #place(top + right, dy: 2.5cm,
+  #place(top + right, dy: 3.0cm,
     box(width: banner-w, height: banner-w * 0.207, clip: true,
       move(dy: -banner-w * 0.0, image("how-did-we-get-here.png", width: banner-w))))
 
   #pause
-
-  However powerful these tools are, they have at least one of these issues:
   #pad(left: 0.5em)[
-    #pause
-    - closed source
-    #pause
-    - limitations on UI/UX
-    #pause
-    - do not use all the available gadgets
-    #pause
-    - ignore some Assembly features, such as flags
+    However powerful these tools are, they have at least one of these issues:
   ]
-  #pause
-  In this thesis, we present *Sunacchi*:
-  #pad(left: 0.5em)[
-    #pause
-    - *SVEX*: an IR that describes semantically what a gadget does
-    #pause
-    - a *search engine* that finds gadgets by translating the queries to SVEX instructions
-      and matches them
-    #pause
-    - evaluated on 971 executables, showing that it exploits all the available
-      gadgets and *outperforms the state-of-the-art tool*, ropbot
-  ]
-]
-
-// Slide 4
-#slide[
-  #slide-title[Background -- Gadgets and Code Reuse]
-  #v(0.2em)
-
-  #pause
-
-  #pad(left: 0.5em)[
-    A *gadget* is a short sequence of instructions already present in the
-    binary, ending in an instruction that hands control elsewhere (such as
-    `ret`, `jmp` or `call`). Chaining gadgets together lets an attacker build
-    arbitrary logic without injecting a single byte of code: this is
-    *code-reuse*.
-  ]
-
-  #pause
 
   #v(0.3em)
+  #let limit-card(title, detail) = block(
+    width: 100%, height: 2.9cm,
+    fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"),
+    radius: 6pt, inset: 0.55em,
+  )[
+    #text(size: 18pt, weight: "bold")[#title]
+    #v(0.1em)
+    #text(size: 14pt)[#detail]
+  ]
+  #let limits = (
+    ("Closed source", "cannot be inspected or extended"),
+    ("UI / UX limits", "hard to fit into real workflows"),
+    ("Gadgets left behind", "leaves available gadgets unchecked"),
+    ("Missing features", "ignores flags and other assembly semantics"),
+  )
+  // Cards whose index is in `hidden` keep their place but are not shown
+  #let limit-row(hidden: ()) = grid(
+    columns: (1fr, 1fr, 1fr, 1fr),
+    column-gutter: 0.6em,
+    ..limits.enumerate().map(((i, (t, d))) => {
+      let c = limit-card(t, d)
+      if i in hidden { hide(c) } else { c }
+    }),
+  )
+  // Subslide 1 is the banner, 2 adds the intro line; then one card per
+  // subslide, the orange box at 7 and the closing line at 8
+  #only("1-2")[#limit-row(hidden: (0, 1, 2, 3))]
+  #only(3)[#limit-row(hidden: (1, 2, 3))]
+  #only(4)[#limit-row(hidden: (2, 3))]
+  #only(5)[#limit-row(hidden: (3,))]
+  #only("6-")[#limit-row()]
+
+  #v(0.7em)
+  #uncover("7-")[#block(
+    width: 100%,
+    fill: rgb("#fff7ed"),
+    stroke: rgb("#fb923c"),
+    radius: 6pt,
+    inset: (x: 0.9em, y: 0.8em),
+  )[
+    #text(size: 18pt)[
+      If a tool does not try to exploit *all the available gadgets and
+      features*, an engineer cannot be sure whether their system is safe or not.
+    ]
+  ]]
+
+  #v(0.6em)
+  #uncover("8-")[#align(center)[
+    // weight instead of *...*: the theme colours strong text, which is hard
+    // to read on the dark box
+    #box(fill: rgb("#0f172a"), inset: (x: 0.9em, y: 0.45em), radius: 4pt,
+      text(size: 20pt, weight: "bold", fill: white)[Our goal: leave no gadget behind.])
+  ]]
+]
+
+// Slide 5: Background -- Gadgets and Code Reuse
+#slide[
+  #slide-title[Background -- Gadgets and Code Reuse]
+  #v(0.3em)
+  #gadget-chain-diagram()
+
+  #pause
+  #v(0.5em)
   #box-row((
     ("ROP", [
-      *Return*-Oriented Programming
+      *Return*-oriented programming
 
-      Gadgets end in `ret`; the stack
-      supplies the next address.
+      Gadgets end in `ret`; the stack supplies the next address.
     ]),
     ("JOP", [
-      *Jump*-Oriented Programming
+      *Jump*-oriented programming
 
-      Gadgets end in an indirect `jmp`;
-      a dispatcher drives the chain.
+      Gadgets end in an indirect `jmp`; a dispatcher drives the chain.
     ]),
     ("COP", [
-      *Call*-Oriented Programming
+      *Call*-oriented programming
 
-      Gadgets end in an indirect `call`,
-      mimicking legitimate call sites.
+      Gadgets end in an indirect `call`, mimicking legitimate call sites.
     ]),
   ), gutter: 10pt)
 
   #pause
-
-  #v(0.3em)
-  #pad(left: 0.5em)[
-    The more gadgets an attacker can find and combine, the easier it is to
-    build such a chain -- and that is exactly what *Sunacchi* automates.
+  #v(0.5em)
+  #align(center)[
+    #text(size: 18pt)[
+      *Sunacchi* automates finding gadgets and searching them by meaning.
+    ]
   ]
 ]
 
 
-// Slide 5
+// Slide 6: Threat Model
 #slide[
   #slide-title[Threat Model]
-  #v(0.2em)
-
-  #pad(left: 0.5em)[
-    Sunacchi analyses a binary in isolation and reports what an attacker
-    could build from the code it contains. We assume:
+  #v(0.3em)
+  #pad(left: 0.3em)[
+    #text(size: 18pt, fill: luma(35%))[
+      Sunacchi analyses a binary in isolation and reports what an attacker
+      could build from its code.
+    ]
   ]
-
-  #pause
-  #v(0.1em)
-  #box-row((
-    ("Target", [
-      - *DEP* enabled: the attacker must reuse existing code
-      - *PIE* disabled: fixed, predictable addresses
-      - No stack canaries, CFI, CET or PAC
-      - Executable is readable by the attacker
-    ]),
-    ("Attacker", [
-      - A memory-corruption bug that controls the stack pointer
-        (e.g. a stack buffer overflow)
-      - Other randomised regions (stack, heap, libraries) are
-        derandomised through a separate information leak
-    ]),
-  ), gutter: 12pt)
-
-  #pause
-  #pad(left: 0.5em)[
-    *Out of scope:* finding the bug, leaking addresses, and building the chain.
-    Sunacchi's output (gadgets and their addresses) is the same for local
-    and remote attackers.
-  ]
+  #v(0.3em)
+  #threat-model-diagram()
 ]
 
-// Slide 6
+// Slide 7: Architecture -- Three Stages
 #slide[
   #slide-title[Architecture -- Three Stages]
-  #v(0.2em)
+  #v(0.35em)
 
   #pad(left: 0.5em)[
-    Sunacchi is a three-stage pipeline that begins with a config containing
-    the target binary and some parameters, and ends with the creation
-    of a shell where the user writes commands and finds gadgets.
-
-    #v(0.2em)
-    // One box appears per page, after the intro
-    #let stages = (
-      ("1. Gadget Finder", [
-        Takes #emph[executable + config] and produces a list containing:
-        - the starting address of the gadget
-        - the sequence of instructions at this address
-      ]),
-      ("2. Binary Lifter", [
-        Lifts the found gadgets into a database with, per gadget:
-        - the address
-        - the instructions
-        - the SVEX IR
-      ]),
-      ("3. Search Engine", [
-        Takes the database and the include/exclude lists, and returns the
-        gadgets that match all included statements and none of the excluded ones.
-      ]),
-    )
-    #only(1)[#box-row(stages, hidden: (0, 1, 2), gutter: 10pt)]
-    #only(2)[#box-row(stages, hidden: (1, 2), gutter: 10pt)]
-    #only(3)[#box-row(stages, hidden: (2,), gutter: 10pt)]
-    #only("4-")[#box-row(stages, gutter: 10pt)]
+    #text(size: 18pt)[
+      A three-stage pipeline from a target binary to a shell-based gadget search.
+    ]
   ]
+
+  #v(0.7em)
+  // One stage appears per subslide, with an arrow between stages.
+  #let stages = (
+    ("1. Gadget Finder", [
+      #text(size: 18pt)[
+        *in* `executable + config` \
+        *out* `(address, assembly)`
+      ]
+    ]),
+    ("2. Binary Lifter", [
+      #text(size: 18pt)[
+        *in* `gadgets` \
+        *out* `database + SVEX`
+      ]
+    ]),
+    ("3. Search Engine", [
+      #text(size: 18pt)[
+        *in* `database + lists` \
+        *out* `matching gadgets`
+      ]
+    ]),
+  )
+  #only(1)[#box-row(stages, arrow: $arrow.r.long$, hidden: (0, 1, 2), gutter: 6pt)]
+  #only(2)[#box-row(stages, arrow: $arrow.r.long$, hidden: (1, 2), gutter: 6pt)]
+  #only(3)[#box-row(stages, arrow: $arrow.r.long$, hidden: (2,), gutter: 6pt)]
+  #only("4-")[#box-row(stages, arrow: $arrow.r.long$, gutter: 6pt)]
 ]
 
-// Slide 7
+// Slide 8: Architecture -- From Binary to Results
 #slide[
   #slide-title[Architecture -- From Binary to Results]
   #v(1.0em)
@@ -431,7 +975,7 @@
       rect((-1.4, -3.9), (9.8, -2.1), radius: 4pt, name: "shell",
       fill: luma(97%), stroke: (paint: luma(55%), dash: "dotted"))
       content((rel: (0.1, -0.1), to: "shell.north-west"), anchor: "north-west",
-      text(size: 9pt, style: "italic", fill: luma(40%))[shell])
+      text(size: 10pt, style: "italic", fill: luma(40%))[shell])
 
       // top row
       content((0, 0), stage-box[Gadget Finder], name: "finder")
@@ -470,83 +1014,58 @@
   ]
 ]
 
-// Slide 8
+// Slide 9: Gadget Finder -- Ropper
 #slide[
   #slide-title[Gadget Finder -- Ropper]
-  #v(0.2em)
-  #pad(left: 0.5em)[
-    The Gadget Finder is the smallest part of the pipeline, since there are already great
-    and optimized ones, like Ropper and ROPGadget.
+  #v(0.55em)
+  #gadget-finder-diagram()
 
-    #pause
-    We use Ropper, but this is not mandatory. However, this is
-    a part where there is no interest in making changes. Ropper is already well
-    documented and supports all the relevant architectures
-    without being a performance bottleneck.
-
-    In mathematical terms:
-    #pause
-    $ italic("Executable") times italic("Config") -> mono("[(Address, Assembly)]") $
-
-    #pause
-    We configure Ropper to return gadgets of at most 5 instructions, which
-    is the best trade-off between the number of useful gadgets and performance.
+  #v(0.55em)
+  #align(center)[
+    #block(width: 86%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.6em)[
+      #text(size: 18pt)[
+        Ropper already supports the relevant architectures and is not a
+        bottleneck, so we leave it unchanged.
+      ]
+    ]
   ]
 ]
 
-// Slide 9
+// Slide 10: Binary Lifter -- Overview
 #slide[
   #slide-title[Binary Lifter -- Overview]
-  #v(0.2em)
-  #pad(left: 0.5em)[
-    The concept is simple:
-
-    #pause
-    #pad(left: 0.5em)[
-      1. We use an already well-documented and trusted IR (VEX, Valgrind's IR, as used by angr).
-      #pause
-      2. We simplify it into an IR with fewer instructions but the same information (*SVEX* IR).
-      #pause
-      3. We extend it to support extra features for better understanding (for example, *flags*).
-      #pause
-      4. We apply *compiler optimizations* (copy propagation, temporary elimination,
-        dead-code elimination, algebraic simplification) that make the IR show the
-        real semantics of gadgets.
-    ]
-
-    #pause
-
-    In mathematical terms:
-    #pause
-    $ mono("[(Address, Assembly)]") -> mono("[(Address, Assembly, SVEX)]") $
-  ]
+  // The row is centred vertically; one stage appears per subslide
+  #v(1fr)
+  #only(1)[#lifter-overview-diagram(hidden: (1, 2, 3))]
+  #only(2)[#lifter-overview-diagram(hidden: (2, 3))]
+  #only(3)[#lifter-overview-diagram(hidden: (3,))]
+  #only("4-")[#lifter-overview-diagram()]
+  #v(1fr)
 ]
 
-// Slide 10
+// Slide 11: Lifter -- A VEX IR Example
 #slide[
   #slide-title[Lifter -- A VEX IR Example]
   #v(0.2em)
   #pad(left: 0.5em)[
     #only("1-")[
-      VEX is a powerful IR, and it is already used by projects that automate
-      code-reuse attacks, like ropbot. However, it is not suitable for gadget analysis.
+      VEX is a powerful IR, already used by tools like ropbot — but not
+      suitable for gadget analysis.
     ]
 
     #only("2-")[
-      Let's consider a simple example: `push rax; pop rbx; ret`. Here is the VEX IR for this gadget:
+      Example: `push rax; pop rbx; ret`. Its VEX IR:
     ]
   ]
 
-  #v(0.2em)
+  #v(0.1em)
   #pad(left: 0.5em)[
-    #set text(size: 12pt)
     #only(3)[
       *push rax:* reads `rax`, decrements `rsp` by 8, stores `rax` at the new `rsp`.
       #v(0.2em)
       #ir-block((
         ("IRSB {", none),
         ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64 t3:Ity_I64", none),
-        ("", none),
         ("   00 | ------ IMark(0x401000, 1, 0) ------", none),
         ("   01 | t0 = GET:I64(rax)", "reg"),
         ("   02 | t3 = GET:I64(rsp)", "sp"),
@@ -564,7 +1083,6 @@
       #ir-block((
         ("IRSB {", none),
         ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64", none),
-        ("", none),
         ("   00 | ------ IMark(0x401001, 1, 0) ------", none),
         ("   01 | t1 = GET:I64(rsp)", "sp"),
         ("   02 | t0 = LDle:I64(t1)", "mem"),
@@ -582,7 +1100,6 @@
       #ir-block((
         ("IRSB {", none),
         ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64 t3:Ity_I64", none),
-        ("", none),
         ("   00 | ------ IMark(0x401002, 1, 0) ------", none),
         ("   01 | t0 = GET:I64(rsp)", "sp"),
         ("   02 | t1 = LDle:I64(t0)", "mem"),
@@ -602,7 +1119,7 @@
   ]
 ]
 
-// Slide 11
+// Slide 12: Lifter -- From Assembly to Meaning
 #slide[
   #slide-title[Lifter -- From Assembly to Meaning]
   #v(0.2em)
@@ -615,10 +1132,9 @@
   #pause
   #v(0.4em)
   #pad(x: 0.5em)[
-    #set text(size: 12pt)
-    #let arrow = text(size: 16pt)[$arrow.r.long$]
+    #let arrow = text(size: 20pt)[$arrow.r.long$]
     #let items = (
-      ("Unoptimized SVEX", svex("tmp0 = rax
+      ("Unoptimized SVEX", text(size: 14pt, svex("tmp0 = rax
 tmp1 = rsp
 rsp = Sub64(tmp1,0x8)
 [rsp] = tmp0
@@ -627,11 +1143,11 @@ rbx = [tmp0]
 rsp = Add64(tmp0,0x8)
 tmp0 = rsp
 rip = [tmp0]
-rsp = Add64(tmp0,0x8)")),
-      ("Optimized SVEX", svex("[Sub64(rsp,0x8)] = rax
+rsp = Add64(tmp0,0x8)"))),
+      ("Optimized SVEX", text(size: 14pt, svex("[Sub64(rsp,0x8)] = rax
 rbx = rax
 rip = [rsp]
-rsp = Add64(rsp,0x8)")),
+rsp = Add64(rsp,0x8)"))),
     )
     // Subslide 1 is the intro (before `#pause`), so the boxes start at 2
     #only(2)[#box-row(items, arrow: arrow, hidden: (1,), gutter: 10pt)]
@@ -647,38 +1163,29 @@ rsp = Add64(rsp,0x8)")),
   ]
 ]
 
-// Slide 12
+// Slide 13: Lifter -- calc for Flags
 #slide[
   #slide-title[Lifter -- `calc` for Flags]
-  #v(0.2em)
-
+  #v(0.3em)
   #pad(left: 0.5em)[
-    VEX does not compute flags, it only stores what is needed to calculate them.
-    SVEX computes them itself: the instruction's output goes to a special
-    variable, `calc`, and each flag (`ZF`, `SF`, `OF`, `CFout`) is derived
-    from it. For example, for `add dword ptr [rbp+0xf], esi; call 0x96d73`:
-
-    #pause
-
-    #block(
-      width: 100%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"),
-      radius: 6pt, inset: 0.5em,
-      text(size: 14pt, svex("calc = Add33(32Uto64([Add64(rbp,0xf)]),32Uto64(64to32(rsi)))
-ZF = EQ(And32(calc,0xffffffff),0x0)
-SF = And32(calc,0x80000000)
-OF = And32(EQ(sign32(32Uto64([Add64(rbp,0xf)])),sign32(Xor(32Uto64(64to32(rsi)),0x0))),
-           NEq(sign32(calc),sign32(32Uto64([Add64(rbp,0xf)]))))
-CFout = Srl32(calc,0x20)
-[Add64(rbp,0xf)] = Add32([Add64(rbp,0xf)],64to32(rsi))
-[Sub64(rsp,0x8)] = 0x401008
-rsp = Sub64(rsp,0x8)
-rip = 0x96d73")),
-    )
-    #pause
-    `calc` is wider than the destination (`Add33`), so `CFout` is bit 32
-      of `calc`. The flags are computed and ready for later gadgets to use,
-      even though this `call` itself does not read them.
+    VEX only stores what is needed for the flags; SVEX computes them from `calc`.
   ]
+
+  #v(1fr)
+  // Subslide 1: instruction and calc; 2-5: one flag per click;
+  // 6: the Add33 note and the closing line
+  #only(1)[#calc-flags-diagram(n-flags: 0, callout: false)]
+  #only(2)[#calc-flags-diagram(n-flags: 1, callout: false)]
+  #only(3)[#calc-flags-diagram(n-flags: 2, callout: false)]
+  #only(4)[#calc-flags-diagram(n-flags: 3, callout: false)]
+  #only(5)[#calc-flags-diagram(n-flags: 4, callout: false)]
+  #only("6-")[#calc-flags-diagram()]
+  #v(1fr)
+
+  #uncover("6-")[#align(center)[
+    Flags are ready for later gadgets, even if this one ignores them.
+  ]]
+  #v(0.4em)
 ]
 
 // Helper: grey code box
@@ -688,108 +1195,100 @@ rip = 0x96d73")),
   text(size: size, if numbered { svex(code) } else { raw(block: true, code) }),
 )
 
-// Slide 13
+// Slide 14: Search Engine -- Include and Exclude Lists
 #slide[
   #slide-title[Search Engine -- Include and Exclude Lists]
-  #v(0.2em)
+  #v(0.6em)
+  #search-filter-diagram()
 
-  #pad(left: 0.5em)[
-    The input of the search engine is a database and two lists:
-    #pause
-    #pad(left: 0.5em)[
-      - *Include list* $I$: all of these statements must match
-      #pause
-      - *Exclude list* $E$: none of these statements may match
+  #pause
+  #v(0.7em)
+  #align(center)[
+    #block(width: 92%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.65em)[
+      #text(size: 18pt)[
+        $ D' = R(I, E) = { g in D | (forall i in I : "match"(g, i)) and (forall e in E : not "match"(g, e)) } $
+      ]
     ]
-
-    #pause
-    The database is $D = mono("[(Address, Assembly, SVEX)]")$. The search engine
-    returns the subset of $D$ ($D'$) with the properties of the two lists:
-    $ D' = R(I, E) = { g in D | (forall i in I : "match"(g, i)) and (forall e in E : not "match"(g, e)) } $
   ]
 ]
 
-// Slide 14
+// Slide 15: Search Engine -- From Queries to SVEX
 #slide[
   #slide-title[Search Engine -- From Queries to SVEX]
-  #v(0.2em)
+  #v(0.45em)
+  // 1: query; 2: SVEX; 3: zero-extension note; 4: truncation note;
+  // 5: closing line
+  #only(1)[#query-svex-diagram(step: 1)]
+  #only(2)[#query-svex-diagram(step: 2)]
+  #only(3)[#query-svex-diagram(step: 3)]
+  #only("4-")[#query-svex-diagram()]
 
-  #pad(left: 0.5em)[
-    For example, `eax = eax + ebx` is translated to SVEX:
+  #v(0.55em)
+  #uncover("5-")[#align(center)[
+    #text(size: 18pt)[
+      Search is a linear scan over the database — the real edge case is
+      *equivalent instructions*.
+    ]
+  ]]
+]
+
+// Slide 16: Search Engine -- Equivalent Instructions
+#slide[
+  #slide-title[Search Engine -- Equivalent Instructions]
+  #v(0.15em)
+
+  #pad(left: 0.3em)[
+    #text(size: 18pt)[
+      Goal: flip the `is_admin` byte. `rax` points `0x77` bytes after it, and `cl = 1`.
+    ]
   ]
 
+  #v(0.25em)
+  #align(center)[
+    #block(width: 78%, fill: rgb("#e8eef9"), stroke: rgb("#1e3a8a"), radius: 5pt, inset: 0.4em)[
+      #text(size: 18pt)[
+        #text(weight: "bold", fill: rgb("#1e3a8a"))[query typed:] #h(0.5em)
+        #raw("i [rax - 0x77] = [rax - 0x77] + cl")
+      ]
+    ]
+  ]
+
+  // Order: query, then no result, then how the gadget is stored, then the fix
   #pause
-  #v(0.4em)
-  #pad(x: 0.5em)[
-    #set text(size: 14pt)
-    #let arrow = text(size: 16pt)[$arrow.r.long$]
-    #box-row((
-      ("Include list", raw(block: true, "eax = eax + ebx")),
-      ("SVEX statement to find", raw(block: true, "rax = 32Uto64(Add32(64to32(rax),64to32(rbx)))")),
-    ), arrow: arrow, gutter: 10pt)
-  ]
-
-  #v(0.4em)
-  #pad(left: 0.5em)[
-    #pause
-    - on a 64-bit architecture, the 32-bit result is stored in the lower
-      32 bits of `rax` and the upper 32 bits are set to zero:
-      `rax = 32Uto64(...)`
-    #pause
-    - the addition uses only the lower 32 bits of `rax` and `rbx`:
-      `Add32(64to32(rax),64to32(rbx))`
+  #align(center)[#text(size: 14pt, fill: rgb("#334155"))[$arrow.b$]]
+  #v(0.15em)
+  #align(center)[
+    #block(width: 90%, fill: rgb("#fef2f2"), stroke: rgb("#dc2626"), radius: 5pt, inset: 0.4em)[
+      #text(size: 18pt)[
+        *No result* — yet Ropper finds `add byte ptr [rax - 0x77], cl; ret`.
+      ]
+    ]
   ]
 
   #pause
   #v(0.3em)
-  #pad(left: 0.5em)[
-    Based on how the database looks, the search itself is a simple linear
-    search. However, there are several edge cases, with the most important one to be: 
-    *equivalent instructions*
+  #align(center)[
+    #block(width: 97%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 5pt, inset: 0.35em)[
+      #text(size: 16pt)[
+        #text(weight: "bold", fill: luma(40%))[stored in the db:] #h(0.4em)
+        #raw("[Add64(rax,0xffffffffffffff89)] = Add8([Add64(rax,0xffffffffffffff89)],64to8(rcx))")
+      ]
+    ]
+  ]
+
+  #pause
+  #v(0.3em)
+  #align(center)[
+    #block(width: 94%, fill: rgb("#fff7ed"), stroke: rgb("#fb923c"), radius: 5pt, inset: 0.45em)[
+      #text(size: 18pt)[
+        VEX wrote `rax - 0x77` as `rax + 0xffffffffffffff89` (mod $2^64$). \
+        *Fix:* also try equivalent forms of every statement in the lists.
+      ]
+    ]
   ]
 ]
 
-// Slide 15
-#slide[
-  #slide-title[Search Engine -- Equivalent Instructions]
-  #v(0.2em)
-
-  #pad(left: 0.5em)[
-    In our senarion, the adversary wants to flip the
-    `is_admin` byte in memory: `rax` points `0x77` bytes after it, and `cl` is 1.
-    They type:
-  ]
-
-  #pause
-  #v(0.1em)
-  #pad(x: 0.5em)[
-    #code-box("i [rax - 0x77] = [rax - 0x77] + cl", size: 12pt)
-  ]
-
-  #pause
-  #v(0.1em)
-  #pad(left: 0.5em)[
-    Sunacchi returns *no result*, although Ropper finds
-    `add byte ptr [rax - 0x77], cl; ret`. The database stores the statement as:
-  ]
-  
-  #pause
-  #v(0.1em)
-  #pad(x: 0.5em)[
-    #code-box("[Add64(rax,0xffffffffffffff89)] = Add8([Add64(rax,0xffffffffffffff89)],64to8(rcx))", size: 12pt)
-  ]
-
-  #pause
-  #v(0.1em)
-  #pad(left: 0.5em)[
-    VEX wrote `rax - 0x77` as `rax + 0xffffffffffffff89`.
-
-    #pause
-    *Fix:* we also try the equivalent forms of every statement in the lists.
-  ]
-]
-
-// Slide 16
+// Slide 17: Search Engine -- Equivalence Rules
 #slide[
   #slide-title[Search Engine -- Equivalence Rules]
   #v(0.2em)
@@ -800,10 +1299,10 @@ rip = 0x96d73")),
 
   #v(0.2em)
   #pad(x: 0.5em)[
-    #set text(size: 14pt)
+    #set text(size: 18pt)
     #table(
       columns: (0.30fr, 0.70fr),
-      inset: 0.5em,
+      inset: (x: 0.45em, y: 10pt),
       stroke: 0.7pt + black,
       align: left + horizon,
       table.header([*Case*], [*Equivalent*]),
@@ -830,7 +1329,7 @@ rip = 0x96d73")),
 
 // Helper: simple bar chart drawn with CeTZ.
 // `data` is an array of (label, value, value-text, colour); w and h are in cm.
-#let bar-chart(data, ymax, w: 10, h: 5, label-size: 11pt) = canvas({
+#let bar-chart(data, ymax, w: 10, h: 5, label-size: 14pt) = canvas({
   import draw: *
   let n = data.len()
   let slot = w / n
@@ -843,12 +1342,13 @@ rip = 0x96d73")),
     rect((x, 0), (x + bw, y), fill: col, stroke: none)
     content((x + bw / 2, y), text(size: label-size, weight: "bold", txt),
       anchor: "south", padding: 2pt)
-    content((x + bw / 2, 0), text(size: label-size, name),
+    // labels wrap within their slot, so long names fit
+    content((x + bw / 2, 0), box(width: slot * 0.95cm, align(center, text(size: label-size, name))),
       anchor: "north", padding: 3pt)
   }
 })
 
-// Slide 17
+// Slide 18: Evaluation -- Dataset and Research Questions
 #slide[
   #slide-title[Evaluation -- Dataset and Research Questions]
   #v(0.2em)
@@ -870,9 +1370,9 @@ rip = 0x96d73")),
   ]
 ]
 
-// Slide 18
+// Slide 19: Evaluation -- RQ1: How Many Gadgets?
 #slide[
-  #slide-title[Evaluation -- RQ1: How Many Gadgets Does Sunacchi Find?]
+  #slide-title[Evaluation -- RQ1: How Many Gadgets?]
   #v(0.2em)
 
   #pad(left: 0.5em)[
@@ -905,7 +1405,7 @@ rip = 0x96d73")),
   much time on gadgets that do not match.
 ]
 
-// Slide 19
+// Slide 20: Evaluation -- RQ2: Comparison to ropbot
 #slide[
   #slide-title[Evaluation -- RQ2: Comparison to ropbot]
   #v(0.2em)
@@ -916,10 +1416,10 @@ rip = 0x96d73")),
       ("Sunacchi", 1960511, "1,960,511", rgb("#f97316")),
     ), 2200000, w: 9, h: 4.5)
     #v(0.2em)
-    #text(size: 12pt)[Gadgets lifted across 971 binaries]
+    #text(size: 14pt)[Gadgets lifted across 971 binaries]
 
     #v(0.6em)
-    #set text(size: 16pt)
+    #set text(size: 18pt)
     Sunacchi lifts *502% more* gadgets than ropbot, whose released
     implementation filters out some gadget forms by default, such as
     conditional branches.
@@ -930,32 +1430,33 @@ rip = 0x96d73")),
   ]
 ]
 
-// Slide 20
+// Slide 21: Evaluation -- RQ3: Role of Optimizations
 #slide[
-  #slide-title[Evaluation -- RQ3: Importance of the Optimizations]
+  #slide-title[Evaluation -- RQ3: Role of Optimizations]
   #v(0.2em)
 
   #align(center)[
     #bar-chart((
       ("Unoptimized", 16.20, "16.20", luma(60%)),
-      ("Algebraic", 16.20, "16.20", luma(60%)),
-      ("DCE", 11.60, "11.60", luma(60%)),
-      ("Copy prop.", 9.86, "9.86", luma(60%)),
-      ("Full pipeline", 7.50, "7.50", rgb("#f97316")),
-    ), 18.5, w: 13, h: 4.5)
+      ("Algebraic Simplification", 16.20, "16.20", luma(60%)),
+      ("Dead-Code Elimination", 11.60, "11.60", luma(60%)),
+      ("Copy Propagation", 9.86, "9.86", luma(60%)),
+      ("Full Pipeline", 7.50, "7.50", rgb("#f97316")),
+    ), 18.5, w: 20, h: 3.9)
     #v(0.2em)
-    #text(size: 12pt)[Mean SVEX statements per gadget]
+    #text(size: 14pt)[Mean SVEX statements per gadget]
 
     #v(0.6em)
-    #set text(size: 16pt)
+    #set text(size: 18pt)
     The full pipeline reduces 16.20 to 7.50 statements (*−53.7%*). Alone,
     *copy propagation* removes 39% and *dead-code elimination* 28%; together
-    they remove 53.6%. *Algebraic simplification* alone removes 0%: there is
-    nothing to match until copy propagation folds the temporaries in.
+    they remove 53.6%. *Algebraic simplification* alone removes 0%: copy
+    propagation and dead-code elimination together expose the patterns it
+    simplifies, and it then removes the last few statements.
   ]
 ]
 
-// DEMO
+// Live demo (after slide 21, no page number)
 #focus-slide(background: rgb("#0f172a"))[
   #set text(fill: white)
   #text(size: 42pt, weight: "bold")[
@@ -963,70 +1464,66 @@ rip = 0x96d73")),
   ]
 ]
 
-// Slide 21
+// Slide 22: Conclusion -- Contributions and Limitations
 #slide[
   #slide-title[Conclusion -- Contributions and Limitations]
-  #v(0.2em)
+  #v(0.3em)
 
-  #pad(left: 0.5em)[
-    Sunacchi is a three-stage pipeline that searches for x86 instruction
-    sequences by what they do semantically, not by their syntax.
-  ]
-
-  #pad(x: 0.5em)[
-    #set text(size: 15pt)
-    #let col-box(title, body) = block(
-      width: 100%, height: 100%,
-      fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"),
-      radius: 6pt, inset: 0.7em,
-    )[
-      #text(weight: "bold", size: 1.1em)[#title]
-      #v(0.2em)
-      #body
+  #pad(left: 0.3em)[
+    #text(size: 18pt, fill: luma(35%))[
+      Sunacchi searches x86 instruction sequences by what they do, not by their syntax.
     ]
-    #grid(
-      columns: (0.8fr, 0.8fr),
-      rows: 9cm,
-      column-gutter: 1em,
-      col-box("Contributions", [
-        - *SVEX*: an IR that describes a gadget's effect on registers, memory,
-          flags and the instruction pointer in a few statements, independent
-          of any tool
-        - a *semantic search engine*: describe the gadget you need without
-          knowing x86, and match it up to semantic equivalence
-        - lifts 100% of Ropper's gadgets and finds 502% more than ropbot,
-          with 7.50 statements per gadget
-      ]),
-      col-box("Limitations", [
-        - it finds gadgets, but does not assemble *chains* yet
-        - *x86-64 only*
-        - no model of `syscall`, and no finished payload
-        - the algebraic simplification, the query language and the database
-          are deliberately minimal
-      ]),
-    )
   ]
+
+  #pause
+  #v(0.6em)
+  #let point-card(label, detail, fill, stroke-c) = block(
+    width: 100%,
+    fill: fill,
+    stroke: 0.9pt + stroke-c,
+    radius: 5pt,
+    inset: (x: 0.6em, y: 0.38em),
+  )[
+    #text(size: 18pt, weight: "bold")[#label] \
+    #text(size: 15pt, fill: rgb("#334155"))[#detail]
+  ]
+  #let contrib = (
+    ("SVEX", "semantic gadget IR: registers, memory, flags, instruction pointer"),
+    ("Semantic search", "describe a gadget by meaning, match up to equivalence"),
+    ("Coverage", "lifts 100% of Ropper's gadgets; finds 502% more than ropbot"),
+  )
+  #let limits = (
+    ("No chains yet", "finds gadgets, but does not assemble them"),
+    ("x86-64 only", "other architectures still to come"),
+    ("No syscall model", "and no finished payload"),
+    ("Deliberately minimal", "algebraic simplification, query language and database"),
+  )
+  #grid(
+    columns: (1fr, 1fr),
+    column-gutter: 1em,
+    align: top,
+    [
+      #text(size: 20pt, weight: "bold", fill: rgb("#1e40af"))[Contributions]
+      #v(0.3em)
+      #stack(dir: ttb, spacing: 0.45em, ..contrib.map(((t, d)) => point-card(t, d, rgb("#f0f9ff"), rgb("#bae6fd"))))
+    ],
+    [
+      #text(size: 20pt, weight: "bold", fill: rgb("#9a3412"))[Limitations]
+      #v(0.3em)
+      #stack(dir: ttb, spacing: 0.35em, ..limits.map(((t, d)) => point-card(t, d, rgb("#fff7ed"), rgb("#fed7aa"))))
+    ],
+  )
 ]
 
-// Slide 22
+// Slide 23: Conclusion -- Future Work
 #slide[
   #slide-title[Conclusion -- Future Work]
-  #v(0.2em)
-
-  #pad(left: 1.0em)[
-    #pause
-    1. *Chain generation* (under way): give SVEX a model of `syscall`, so a
-       gadget can be requested by what it accomplishes (such as `execve`),
-       and search across gadgets instead of one at a time.
-    #pause
-    2. *More architectures:* Ropper and VEX are already
-       architecture-agnostic, and SVEX describes machine state rather than
-       x86-64, so supporting RISC needs no redesign.
-    #pause
-    3. *From bug to exploit:* an API so that bug finders such as AFL++ can
-       call Sunacchi directly, so that a hijack a fuzzer finds becomes a 
-       working exploit without a human in the loop.
-  ]
+  // The row is centred vertically; one card appears per subslide
+  #v(1fr)
+  #only(1)[#future-work-diagram(hidden: (1, 2))]
+  #only(2)[#future-work-diagram(hidden: (2,))]
+  #only("3-")[#future-work-diagram()]
+  #v(1fr)
 ]
 
 // Thank you slide
@@ -1039,7 +1536,7 @@ rip = 0x96d73")),
 
   // The banner only (the blurred background is clipped away), top right
   #let banner-w = 9cm
-  #place(top + right, dx: -0.4cm, dy: 0.5cm,
+  #place(top + right, dx: -0.4cm, dy: 1.0cm,
     box(width: banner-w, height: banner-w * 0.2021, clip: true,
       move(dy: -banner-w * 0., image("the-end.jpg", width: banner-w))))
 ]

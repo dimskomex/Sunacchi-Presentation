@@ -189,58 +189,6 @@
   }
 })
 
-// Horizontal flow with four equal-height nodes and a mitigation note
-// under "Exploitable?". Nodes whose index is in `hidden` keep their place
-// but are not shown (the note belongs to node 2).
-#let motivation-flow(hidden: ()) = layout(size => {
-  let nodes = (
-    ("Bug", "exists in the code", rgb("#fee2e2"), rgb("#dc2626")),
-    ("Found in minutes", "agentic tools", rgb("#e0f2fe"), rgb("#0284c7")),
-    ("Exploitable?", "can an attacker use it?", rgb("#ffedd5"), rgb("#ea580c")),
-    ("Know the impact", "fix and verify robustness", rgb("#dcfce7"), rgb("#16a34a")),
-  )
-  let n = nodes.len()
-  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
-  let aw = measure(arrow).width
-  let gap = 0.15cm
-  let bw = (size.width - (n - 1) * (aw + 2 * gap)) / n
-  let node((title, sub, fill, stroke-c), h) = block(
-    width: bw, height: h, radius: 6pt, inset: 0.6em, fill: fill, stroke: 1pt + stroke-c,
-    align(center + horizon)[
-      #text(size: 20pt, weight: "bold", fill: rgb("#0f172a"))[#title]
-      #v(0.2em)
-      #text(size: 16pt, fill: rgb("#334155"))[#sub]
-    ],
-  )
-  let h = calc.max(3.6cm, nodes.map(nd => measure(node(nd, auto)).height).fold(0pt, calc.max))
-  let show-if(i, x) = if i in hidden { hide(x) } else { x }
-  let cells = ()
-  for (i, nd) in nodes.enumerate() {
-    if i > 0 { cells.push(show-if(i, align(center + horizon, arrow))) }
-    cells.push(show-if(i, node(nd, h)))
-  }
-  let cols = range(2 * n - 1).map(i => if calc.even(i) { bw } else { aw })
-  grid(columns: cols, column-gutter: gap, ..cells)
-
-  // dotted connector and note under "Exploitable?"
-  let xc = 2 * (bw + aw + 2 * gap) + bw / 2
-  let note-w = 9.5cm
-  let link-h = 0.6cm
-  show-if(2, block(width: 100%, spacing: 0pt, {
-    place(dx: xc, line(end: (0pt, link-h),
-      stroke: (paint: rgb("#c2410c"), thickness: 0.8pt, dash: "dotted")))
-    v(link-h)
-    pad(left: calc.min(xc - note-w / 2, size.width - note-w), block(
-      width: note-w, radius: 4pt, inset: 0.5em, fill: rgb("#fff7ed"),
-      stroke: (paint: rgb("#fb923c"), thickness: 0.8pt, dash: "dashed"),
-      align(center, text(size: 16pt, fill: rgb("#7c2d12"))[
-        ASLR · DEP · PIE · stack canaries \
-        bypassed by info leak + code reuse
-      ]),
-    ))
-  }))
-})
-
 // Four-milestone timeline for previous work: an axis with year markers
 // above a row of equal-height cards (heights follow the content).
 // Milestones whose index is in `hidden` keep their place but are not shown.
@@ -400,31 +348,34 @@
 })
 
 // Gadget finder interface: executable + config -> Ropper -> gadget list.
-#let gadget-finder-diagram() = align(center, scale(120%, reflow: false, canvas({
+// `step` 1: input; 2: adds Ropper; 3: adds the output. Hidden parts are
+// drawn transparent so nothing moves between steps.
+#let gadget-finder-diagram(step: 3) = align(center, scale(120%, reflow: false, canvas({
   import draw: *
-  let arrow = (mark: (end: "stealth", fill: rgb("#334155")), stroke: 1.1pt + rgb("#334155"))
+  let vis(c, on) = if on { c } else { c.transparentize(100%) }
+  let arrow(on) = (mark: (end: "stealth", fill: vis(rgb("#334155"), on)), stroke: 1.1pt + vis(rgb("#334155"), on))
+  let s2 = step >= 2
+  let s3 = step >= 3
 
   // input
   rect((0.2, 1.7), (5.8, 3.9), radius: 5pt, fill: rgb("#e8eef9"), stroke: 1pt + rgb("#1e3a8a"))
   content((3.0, 3.18), text(size: 15pt, weight: "bold")[Executable + Config])
   content((3.0, 2.55), text(size: 12pt, fill: luma(45%))[target binary + parameters])
 
-  line((6.0, 2.8), (7.3, 2.8), ..arrow)
+  line((6.0, 2.8), (7.3, 2.8), ..arrow(s2))
 
   // Ropper
-  rect((7.5, 1.2), (13.9, 4.4), radius: 5pt, fill: rgb("#0f172a"), stroke: 1pt + rgb("#0f172a"))
-  content((10.7, 3.62), text(size: 18pt, weight: "bold", fill: white)[Ropper])
-  content((10.7, 3.08), text(size: 12pt, fill: luma(85%))[gadget finder])
-  rect((8.35, 1.55), (13.05, 2.25), radius: 4pt, fill: rgb("#fb923c"), stroke: none)
-  content((10.7, 1.9), text(size: 12pt, weight: "bold", fill: rgb("#431407"))[≤ 5 instructions / gadget])
+  rect((7.5, 1.2), (13.9, 4.4), radius: 5pt, fill: vis(rgb("#0f172a"), s2), stroke: 1pt + vis(rgb("#0f172a"), s2))
+  content((10.7, 3.1), text(size: 18pt, weight: "bold", fill: vis(white, s2))[Ropper])
+  content((10.7, 2.5), text(size: 12pt, fill: vis(luma(85%), s2))[gadget finder])
 
-  line((14.1, 2.8), (15.5, 2.8), ..arrow)
+  line((14.1, 2.8), (15.5, 2.8), ..arrow(s3))
 
   // output
-  rect((15.7, 1.7), (22.6, 3.9), radius: 5pt, fill: rgb("#f8fafc"), stroke: 1pt + rgb("#cbd5e1"))
-  content((16.05, 3.45), text(size: 12pt, weight: "bold", fill: luma(40%))[list of (address, assembly)], anchor: "west")
-  content((16.05, 2.82), text(size: 12pt, raw("0x401000  pop rdi; ret")), anchor: "west")
-  content((16.05, 2.35), text(size: 12pt, raw("0x401004  pop rsi; pop r15; ret")), anchor: "west")
+  rect((15.7, 1.7), (22.6, 3.9), radius: 5pt, fill: vis(rgb("#f8fafc"), s3), stroke: 1pt + vis(rgb("#cbd5e1"), s3))
+  content((16.05, 3.45), text(size: 12pt, weight: "bold", fill: vis(luma(40%), s3))[list of (address, assembly)], anchor: "west")
+  content((16.05, 2.82), text(size: 12pt, fill: vis(black, s3), raw("0x401000  pop rdi; ret")), anchor: "west")
+  content((16.05, 2.35), text(size: 12pt, fill: vis(black, s3), raw("0x401004  pop rsi; pop r15; ret")), anchor: "west")
 })))
 
 // Binary lifter overview as a four-stage pipeline of equal-height boxes.
@@ -432,7 +383,7 @@
 #let lifter-overview-diagram(hidden: ()) = layout(size => {
   let stages = (
     ("VEX IR", ("Valgrind IR,", "used by angr"), rgb("#f1f5f9"), rgb("#64748b")),
-    ("SVEX IR", ("fewer instructions,", "same information"), rgb("#e0f2fe"), rgb("#0284c7")),
+    ("SVEX IR", ("fewer statements,", "same information"), rgb("#e0f2fe"), rgb("#0284c7")),
     ("+ Flags", ("features VEX", "leaves implicit"), rgb("#f3e8ff"), rgb("#9333ea")),
     ("Optimizations", ("copy propagation", "temporary elimination", "dead-code elimination", "algebraic simplification"), rgb("#dcfce7"), rgb("#16a34a")),
   )
@@ -444,20 +395,24 @@
   let weights = (0.9, 1.08, 0.9, 1.55)
   let unit = (size.width - (n - 1) * (aw + 2 * gap)) / weights.sum()
   let bws = weights.map(w => w * unit)
-  let stage((title, lines, fill, stroke-c), bw, h) = block(
-    width: bw, height: h, radius: 6pt, inset: 0.8em, fill: fill, stroke: 1pt + stroke-c,
-    align(center + horizon)[
-      #text(size: 22pt, weight: "bold")[#title]
-      #v(0.4em)
-      // a box with several items (Optimizations) gets a bulleted list,
-      // left-aligned inside the centred box
-      #text(size: 18pt, fill: rgb("#334155"), if lines.len() > 2 {
-        box(align(left, list(spacing: 0.35em, indent: 0pt, ..lines)))
-      } else {
-        lines.join(linebreak())
-      })
-    ],
-  )
+  // Titles sit at the top of every box, so they line up across the row;
+  // the description is centred in the space below
+  let stage((title, lines, fill, stroke-c), bw, h) = {
+    let head = align(center, text(size: 22pt, weight: "bold")[#title])
+    // a box with several items (Optimizations) gets a bulleted list,
+    // left-aligned inside the centred box
+    let desc = align(center + horizon, text(size: 18pt, fill: rgb("#334155"), if lines.len() > 2 {
+      box(align(left, list(spacing: 0.35em, indent: 0pt, ..lines)))
+    } else {
+      lines.join(linebreak())
+    }))
+    block(
+      width: bw, height: h, radius: 6pt, inset: 0.8em, fill: fill, stroke: 1pt + stroke-c,
+      if h == auto { stack(spacing: 0.6em, head, desc) } else {
+        grid(rows: (auto, 1fr), row-gutter: 0.6em, head, desc)
+      },
+    )
+  }
   let h = calc.max(5cm, stages.enumerate().map(((i, st)) => measure(stage(st, bws.at(i), auto)).height).fold(0pt, calc.max))
   let cells = ()
   for (i, st) in stages.enumerate() {
@@ -469,40 +424,53 @@
   grid(columns: cols, column-gutter: gap, ..cells)
 })
 
-// Search engine filter: database -> include gate -> exclude gate -> matches.
-#let search-filter-diagram() = align(center, scale(118%, reflow: false, canvas({
-  import draw: *
-  let arrow = (mark: (end: "stealth", fill: rgb("#334155")), stroke: 1pt + rgb("#334155"))
-  let panel(x0, x1, fill, stroke-c) = rect(
-    (x0, 1.05), (x1, 3.35), radius: 5pt, fill: fill, stroke: 1pt + stroke-c,
+// Search engine filter: database -> include gate -> exclude gate -> matches,
+// as equal-height boxes. Boxes whose index is in `hidden` keep their place
+// but are not shown.
+#let search-filter-diagram(hidden: ()) = layout(size => {
+  let boxes = (
+    ([Database $D$], [\[(address, assembly, SVEX)\]], rgb("#f8fafc"), rgb("#cbd5e1"), rgb("#0f172a"), rgb("#334155")),
+    ([Include list $I$], [all must match], rgb("#ecfdf5"), rgb("#16a34a"), rgb("#166534"), rgb("#166534")),
+    ([Exclude list $E$], [none may match], rgb("#fef2f2"), rgb("#dc2626"), rgb("#991b1b"), rgb("#991b1b")),
+    ([$D'$], [matching gadgets], rgb("#0f172a"), rgb("#0f172a"), white, luma(85%)),
   )
-
-  // database
-  panel(0.2, 5.3, rgb("#f8fafc"), rgb("#cbd5e1"))
-  content((2.75, 2.75), text(size: 15pt, weight: "bold")[Database $D$])
-  content((2.75, 2.05), text(size: 12pt)[#raw("(address, assembly, SVEX)")])
-
-  line((5.45, 2.2), (6.75, 2.2), ..arrow)
-
-  // include gate
-  panel(6.9, 11.5, rgb("#ecfdf5"), rgb("#16a34a"))
-  content((9.2, 2.75), text(size: 15pt, weight: "bold", fill: rgb("#166534"))[Include list $I$])
-  content((9.2, 2.05), text(size: 12pt, fill: rgb("#166534"))[all must match])
-
-  line((11.65, 2.2), (12.95, 2.2), ..arrow)
-
-  // exclude gate
-  panel(13.1, 18.1, rgb("#fef2f2"), rgb("#dc2626"))
-  content((15.6, 2.75), text(size: 15pt, weight: "bold", fill: rgb("#991b1b"))[Exclude list $E$])
-  content((15.6, 2.05), text(size: 12pt, fill: rgb("#991b1b"))[none may match])
-
-  line((18.25, 2.2), (19.45, 2.2), ..arrow)
-
-  // output
-  rect((19.5, 1.05), (23.0, 3.35), radius: 5pt, fill: rgb("#0f172a"), stroke: 1pt + rgb("#0f172a"))
-  content((21.25, 2.65), text(size: 18pt, weight: "bold", fill: white)[$D'$])
-  content((21.25, 1.9), text(size: 12pt, fill: luma(85%))[matching gadgets])
-})))
+  let n = boxes.len()
+  let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
+  let aw = measure(arrow).width
+  let gap = 0.2cm
+  // Each box gets the width its text needs on one line; what is left over
+  // is shared equally, so the Database box is wider than D'
+  let inset = 0.7em
+  let natural((title, sub, ..rest)) = calc.max(
+    measure(text(size: 22pt, weight: "bold", title)).width,
+    measure(text(size: 16pt, sub)).width,
+  ) + 2 * inset.to-absolute()
+  let free = size.width - (n - 1) * (aw + 2 * gap)
+  let nat = boxes.map(natural)
+  let extra = (free - nat.sum()) / n
+  let bws = nat.map(w => w + extra)
+  // Titles sit at the top of every box, so they line up across the row;
+  // the caption is centred in the space below
+  let card((title, sub, fill, stroke-c, title-c, sub-c), bw, h) = {
+    let head = align(center, text(size: 22pt, weight: "bold", fill: title-c, title))
+    let desc = align(center + horizon, text(size: 16pt, fill: sub-c, sub))
+    block(
+      width: bw, height: h, radius: 6pt, inset: inset, fill: fill, stroke: 1pt + stroke-c,
+      if h == auto { stack(spacing: 0.5em, head, desc) } else {
+        grid(rows: (auto, 1fr), row-gutter: 0.5em, head, desc)
+      },
+    )
+  }
+  let h = calc.max(3.2cm, boxes.enumerate().map(((i, b)) => measure(card(b, bws.at(i), auto)).height).fold(0pt, calc.max))
+  let cells = ()
+  for (i, b) in boxes.enumerate() {
+    let show-it(x) = if i in hidden { hide(x) } else { x }
+    if i > 0 { cells.push(show-it(align(center + horizon, arrow))) }
+    cells.push(show-it(card(b, bws.at(i), h)))
+  }
+  let cols = range(2 * n - 1).map(i => if calc.even(i) { bws.at(int(i / 2)) } else { aw })
+  grid(columns: cols, column-gutter: gap, ..cells)
+})
 
 // Translate a query into SVEX, with visual annotations for casts.
 // `step` 1: the query; 2: its SVEX form; 3: the zero-extension note (and its
@@ -601,7 +569,8 @@
   let wire(on) = 1pt + vis(ink, on)
 
   // instruction and calc sit left of centre, leaving room for the note
-  let cx = 8.6
+  // exactly above the SF chip (2.875 + 5.75), so trunk and SF branch line up
+  let cx = 8.625
   let bx0 = cx - 5.25
   let bx1 = cx + 5.25
   rect((bx0, 5.7), (bx1, 6.8), radius: 5pt, fill: rgb("#e8eef9"), stroke: 1pt + rgb("#1e3a8a"))
@@ -749,36 +718,7 @@
   #only("4-")[#bugs-grid()]
 ]
 
-// Slide 2: Motivation -- From Bug to Impact
-#slide[
-  #slide-title[Motivation -- From Bug to Impact]
-  #v(0.4em)
-  #pad(left: 0.3em)[
-    #text(size: 18pt, fill: luma(35%))[
-      From a bug to a decision: can an attacker actually use it?
-    ]
-  ]
-  #v(0.6em)
-  // One node per subslide (the note comes with "Exploitable?"), then the
-  // closing box
-  #only(1)[#motivation-flow(hidden: (1, 2, 3))]
-  #only(2)[#motivation-flow(hidden: (2, 3))]
-  #only(3)[#motivation-flow(hidden: (3,))]
-  #only("4-")[#motivation-flow()]
-
-  #v(1fr)
-  #uncover("5-")[#align(center)[
-    #block(width: 92%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.7em)[
-      #text(size: 18pt)[
-        With bugs arriving in the thousands, *automated exploitation* tells
-        engineers which ones affect their system's robustness.
-      ]
-    ]
-  ]]
-  #v(0.6em)
-]
-
-// Slide 3: Motivation -- Previous Work
+// Slide 2: Motivation -- Previous Work
 #slide[
   #slide-title[Motivation -- Previous Work]
   #v(0.3em)
@@ -799,7 +739,7 @@
   ]]
 ]
 
-// Slide 4: Motivation -- Limitations and Our Goal
+// Slide 3: Motivation -- Limitations and Our Goal
 #slide[
   #slide-title[Motivation -- Limitations and Our Goal]
   #v(0.2em)
@@ -872,14 +812,22 @@
   ]]
 ]
 
-// Slide 5: Background -- Gadgets and Code Reuse
+// Slide 4: Background -- Gadgets and Code Reuse
 #slide[
   #slide-title[Background -- Gadgets and Code Reuse]
-  #v(0.3em)
+  #v(0.2em)
+  #pad(left: 0.3em)[
+    #text(size: 18pt, fill: luma(35%))[
+      ASLR, DEP, PIE and Stack Canaries fall to an info leak + *code reuse* of existing code.
+    ]
+  ]
+  #v(0.2em)
   #gadget-chain-diagram()
 
   #pause
-  #v(0.5em)
+  #v(0.3em)
+  // tighter paragraph spacing inside the boxes so the slide fits
+  #set par(spacing: 0.85em)
   #box-row((
     ("ROP", [
       *Return*-oriented programming
@@ -899,7 +847,7 @@
   ), gutter: 10pt)
 
   #pause
-  #v(0.5em)
+  #v(0.3em)
   #align(center)[
     #text(size: 18pt)[
       *Sunacchi* automates finding gadgets and searching them by meaning.
@@ -908,7 +856,7 @@
 ]
 
 
-// Slide 6: Threat Model
+// Slide 5: Threat Model
 #slide[
   #slide-title[Threat Model]
   #v(0.3em)
@@ -922,7 +870,7 @@
   #threat-model-diagram()
 ]
 
-// Slide 7: Architecture -- Three Stages
+// Slide 6: Architecture -- Three Stages
 #slide[
   #slide-title[Architecture -- Three Stages]
   #v(0.35em)
@@ -935,24 +883,27 @@
 
   #v(0.7em)
   // One stage appears per subslide, with an arrow between stages.
+  // Each box lists its input and output; tuples are split into one bullet
+  // per field so no line wraps
+  #let io-list(..items) = list(spacing: 0.3em, indent: 0.3em, ..items)
   #let stages = (
-    ("1. Gadget Finder", [
-      #text(size: 18pt)[
-        *in* `executable + config` \
-        *out* `(address, assembly)`
-      ]
+    ("1. Gadget Finder", text(size: 18pt)[
+      *In:*
+      #io-list[executable][config]
+      *Out:* list of gadgets
+      #io-list[address][assembly]
     ]),
-    ("2. Binary Lifter", [
-      #text(size: 18pt)[
-        *in* `gadgets` \
-        *out* `database + SVEX`
-      ]
+    ("2. Binary Lifter", text(size: 18pt)[
+      *In:* list of gadgets
+
+      *Out:* database
+      #io-list[address][assembly][SVEX]
     ]),
-    ("3. Search Engine", [
-      #text(size: 18pt)[
-        *in* `database + lists` \
-        *out* `matching gadgets`
-      ]
+    ("3. Search Engine", text(size: 18pt)[
+      *In:*
+      #io-list[database][include list][exclude list]
+      *Out:*
+      #io-list[matching gadgets]
     ]),
   )
   #only(1)[#box-row(stages, arrow: $arrow.r.long$, hidden: (0, 1, 2), gutter: 6pt)]
@@ -961,7 +912,7 @@
   #only("4-")[#box-row(stages, arrow: $arrow.r.long$, gutter: 6pt)]
 ]
 
-// Slide 8: Architecture -- From Binary to Results
+// Slide 7: Architecture -- From Binary to Results
 #slide[
   #slide-title[Architecture -- From Binary to Results]
   #v(1.0em)
@@ -1014,24 +965,44 @@
   ]
 ]
 
-// Slide 9: Gadget Finder -- Ropper
+// Slide 8: Gadget Finder -- Ropper
 #slide[
   #slide-title[Gadget Finder -- Ropper]
   #v(0.55em)
-  #gadget-finder-diagram()
+  // 1-3: input, Ropper, output; 4-5: one configuration card each;
+  // 6: the closing box
+  #only(1)[#gadget-finder-diagram(step: 1)]
+  #only(2)[#gadget-finder-diagram(step: 2)]
+  #only("3-")[#gadget-finder-diagram()]
+
 
   #v(0.55em)
-  #align(center)[
+  #uncover("6-")[#align(center)[
     #block(width: 86%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.6em)[
       #text(size: 18pt)[
         Ropper already supports the relevant architectures and is not a
         bottleneck, so we leave it unchanged.
       ]
     ]
-  ]
+  ]]
+
+  // How we configure Ropper
+  #v(0.7em)
+  #let config-card(big, caption) = block(
+    width: 100%, fill: rgb("#fff7ed"), stroke: rgb("#fb923c"), radius: 6pt, inset: 0.6em,
+    align(center)[
+      #text(size: 24pt, weight: "bold", fill: rgb("#c2410c"), big) \
+      #text(size: 16pt, fill: rgb("#7c2d12"), caption)
+    ],
+  )
+  #align(center, block(width: 86%, grid(
+    columns: (1fr, 1fr), column-gutter: 0.8em,
+    uncover("4-", config-card[≤ 5 instructions][per gadget]),
+    uncover("5-", config-card[ROP · JOP · COP][all gadget types]),
+  )))
 ]
 
-// Slide 10: Binary Lifter -- Overview
+// Slide 9: Binary Lifter -- Overview
 #slide[
   #slide-title[Binary Lifter -- Overview]
   // The row is centred vertically; one stage appears per subslide
@@ -1043,9 +1014,9 @@
   #v(1fr)
 ]
 
-// Slide 11: Lifter -- A VEX IR Example
+// Slide 10: Binary Lifter -- A VEX IR Example
 #slide[
-  #slide-title[Lifter -- A VEX IR Example]
+  #slide-title[Binary Lifter -- A VEX IR Example]
   #v(0.2em)
   #pad(left: 0.5em)[
     #only("1-")[
@@ -1119,9 +1090,9 @@
   ]
 ]
 
-// Slide 12: Lifter -- From Assembly to Meaning
+// Slide 11: Binary Lifter -- From Assembly to Meaning
 #slide[
-  #slide-title[Lifter -- From Assembly to Meaning]
+  #slide-title[Binary Lifter -- From Assembly to Meaning]
   #v(0.2em)
 
   #pad(left: 0.5em)[
@@ -1163,9 +1134,9 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 13: Lifter -- calc for Flags
+// Slide 12: Binary Lifter -- calc for Flags
 #slide[
-  #slide-title[Lifter -- `calc` for Flags]
+  #slide-title[Binary Lifter -- `calc` for Flags]
   #v(0.3em)
   #pad(left: 0.5em)[
     VEX only stores what is needed for the flags; SVEX computes them from `calc`.
@@ -1195,24 +1166,28 @@ rsp = Add64(rsp,0x8)"))),
   text(size: size, if numbered { svex(code) } else { raw(block: true, code) }),
 )
 
-// Slide 14: Search Engine -- Include and Exclude Lists
+// Slide 13: Search Engine -- Include and Exclude Lists
 #slide[
   #slide-title[Search Engine -- Include and Exclude Lists]
-  #v(0.6em)
-  #search-filter-diagram()
+  // Centred vertically; one box per subslide, then the formula
+  #v(1fr)
+  #only(1)[#search-filter-diagram(hidden: (1, 2, 3))]
+  #only(2)[#search-filter-diagram(hidden: (2, 3))]
+  #only(3)[#search-filter-diagram(hidden: (3,))]
+  #only("4-")[#search-filter-diagram()]
 
-  #pause
-  #v(0.7em)
-  #align(center)[
-    #block(width: 92%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.65em)[
+  #v(1.2em)
+  #uncover("5-")[#align(center)[
+    #block(width: 100%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.65em)[
       #text(size: 18pt)[
         $ D' = R(I, E) = { g in D | (forall i in I : "match"(g, i)) and (forall e in E : not "match"(g, e)) } $
       ]
     ]
-  ]
+  ]]
+  #v(1fr)
 ]
 
-// Slide 15: Search Engine -- From Queries to SVEX
+// Slide 14: Search Engine -- From Queries to SVEX
 #slide[
   #slide-title[Search Engine -- From Queries to SVEX]
   #v(0.45em)
@@ -1232,7 +1207,7 @@ rsp = Add64(rsp,0x8)"))),
   ]]
 ]
 
-// Slide 16: Search Engine -- Equivalent Instructions
+// Slide 15: Search Engine -- Equivalent Instructions
 #slide[
   #slide-title[Search Engine -- Equivalent Instructions]
   #v(0.15em)
@@ -1288,7 +1263,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 17: Search Engine -- Equivalence Rules
+// Slide 16: Search Engine -- Equivalence Rules
 #slide[
   #slide-title[Search Engine -- Equivalence Rules]
   #v(0.2em)
@@ -1348,7 +1323,7 @@ rsp = Add64(rsp,0x8)"))),
   }
 })
 
-// Slide 18: Evaluation -- Dataset and Research Questions
+// Slide 17: Evaluation -- Dataset and Research Questions
 #slide[
   #slide-title[Evaluation -- Dataset and Research Questions]
   #v(0.2em)
@@ -1370,7 +1345,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 19: Evaluation -- RQ1: How Many Gadgets?
+// Slide 18: Evaluation -- RQ1: How Many Gadgets?
 #slide[
   #slide-title[Evaluation -- RQ1: How Many Gadgets?]
   #v(0.2em)
@@ -1405,7 +1380,7 @@ rsp = Add64(rsp,0x8)"))),
   much time on gadgets that do not match.
 ]
 
-// Slide 20: Evaluation -- RQ2: Comparison to ropbot
+// Slide 19: Evaluation -- RQ2: Comparison to ropbot
 #slide[
   #slide-title[Evaluation -- RQ2: Comparison to ropbot]
   #v(0.2em)
@@ -1430,7 +1405,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 21: Evaluation -- RQ3: Role of Optimizations
+// Slide 20: Evaluation -- RQ3: Role of Optimizations
 #slide[
   #slide-title[Evaluation -- RQ3: Role of Optimizations]
   #v(0.2em)
@@ -1456,7 +1431,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Live demo (after slide 21, no page number)
+// Live demo (after slide 20, no page number)
 #focus-slide(background: rgb("#0f172a"))[
   #set text(fill: white)
   #text(size: 42pt, weight: "bold")[
@@ -1464,7 +1439,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 22: Conclusion -- Contributions and Limitations
+// Slide 21: Conclusion -- Contributions and Limitations
 #slide[
   #slide-title[Conclusion -- Contributions and Limitations]
   #v(0.3em)
@@ -1490,7 +1465,7 @@ rsp = Add64(rsp,0x8)"))),
   #let contrib = (
     ("SVEX", "semantic gadget IR: registers, memory, flags, instruction pointer"),
     ("Semantic search", "describe a gadget by meaning, match up to equivalence"),
-    ("Coverage", "lifts 100% of Ropper's gadgets; finds 502% more than ropbot"),
+    ("Coverage", "lifts 100% of Ropper's gadgets, 502% more than ropbot"),
   )
   #let limits = (
     ("No chains yet", "finds gadgets, but does not assemble them"),
@@ -1515,7 +1490,7 @@ rsp = Add64(rsp,0x8)"))),
   )
 ]
 
-// Slide 23: Conclusion -- Future Work
+// Slide 22: Conclusion -- Future Work
 #slide[
   #slide-title[Conclusion -- Future Work]
   // The row is centred vertically; one card appears per subslide

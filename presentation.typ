@@ -195,8 +195,8 @@
 #let previous-work-timeline(hidden: ()) = layout(size => {
   let mile = (
     (year: "2011", name: "Q", authors: "Schwartz et al.", body: [First end-to-end ROP chain generator.]),
-    (year: "2021", name: "MAJORCA", authors: "Nurmukhametov et al.", body: [Architecture-agnostic payloads; *rop-benchmark*.]),
-    (year: "2022", name: "RiscyROP", authors: "Cloosters et al.", body: [Gadget finding on *RISC-V* and *ARM64*.]),
+    (year: "2021", name: "MAJORCA", authors: "Nurmukhametov et al.", body: [Chain generation as a *graph search*, for any architecture; #box[*rop-benchmark*.]]),
+    (year: "2022", name: "RiscyROP", authors: "Cloosters et al.", body: [Automated ROP chains on *RISC-V* and *ARM64*.]),
     (year: "2026", name: "ropbot", authors: "Zeng et al.", body: [*ROPBlocks*: graph search from $O(2^n)$ to $O(n)$; beats open-source tools.]),
   )
   let n = mile.len()
@@ -291,7 +291,7 @@
       body: [
         #title(fill: rgb("#9a3412"))[Given (out of scope)]
         #v(0.3em)
-        #item[Memory-corruption bug][controls the stack pointer]
+        #item[Memory-corruption bug][hijacks the instruction pointer]
         #v(0.3em)
         #item[Information leak][leaks stack, heap, libc addresses]
       ],
@@ -494,7 +494,7 @@
 
   // SVEX expression with highlighted pieces
   rect((0.7, 4.85), (21.8, 5.95), radius: 5pt, fill: vis(rgb("#f8fafc"), s2), stroke: 1pt + vis(rgb("#cbd5e1"), s2))
-  content((11.25, 5.4), text(size: 15.5pt, fill: vis(black, s2))[#raw("rax = ")#hl(rgb("#fde68a"), s3, "32Uto64")#raw("(Add32(")#hl(rgb("#bfdbfe"), s4, "64to32(rax)")#raw(", ")#hl(rgb("#bfdbfe"), s4, "64to32(rbx)")#raw("))")])
+  content((11.25, 5.4), text(size: 15.5pt, fill: vis(black, s2))[#raw("rax = ")#hl(rgb("#fde68a"), s3, "32Uto64")#raw("(Add32(")#hl(rgb("#bfdbfe"), s4, "64to32(rax)")#raw(",")#hl(rgb("#bfdbfe"), s4, "64to32(rbx)")#raw("))")])
 
   // annotation: 32-bit result zero-extended
   rect((0.7, 1.35), (10.9, 4.35), radius: 5pt, fill: vis(rgb("#fffbeb"), s3), stroke: 1pt + vis(rgb("#f59e0b"), s3))
@@ -561,25 +561,27 @@
 // Flags from `calc`: the instruction feeds `calc`, which fans out to the
 // four flags. Only the first `n-flags` flags are shown; `callout` shows the
 // note on Add33. Hidden parts are drawn transparent so nothing moves.
-#let calc-flags-diagram(n-flags: 4, callout: true) = align(center, scale(115%, reflow: true, canvas({
+#let calc-flags-diagram(base: true, calc-on: true, n-flags: 4, callout: true) = align(center, scale(115%, reflow: true, canvas({
   import draw: *
   let ink = rgb("#334155")
   let vis(c, on) = if on { c } else { c.transparentize(100%) }
   let arrow(on) = (mark: (end: "stealth", fill: vis(ink, on)), stroke: 1pt + vis(ink, on))
   let wire(on) = 1pt + vis(ink, on)
 
-  // instruction and calc sit left of centre, leaving room for the note
-  // exactly above the SF chip (2.875 + 5.75), so trunk and SF branch line up
-  let cx = 8.625
-  let bx0 = cx - 5.25
-  let bx1 = cx + 5.25
-  rect((bx0, 5.7), (bx1, 6.8), radius: 5pt, fill: rgb("#e8eef9"), stroke: 1pt + rgb("#1e3a8a"))
-  content((cx, 6.25), text(size: 18pt, raw("add dword ptr [rbp+0xf], esi")))
-  line((cx, 5.65), (cx, 4.95), ..arrow(true))
+  // instruction and calc are aligned to the left edge so the full calc
+  // expression fits, leaving room for the note on the right. The trunk
+  // (at cx) stays well clear of the SF branch at 8.625, so the two lines
+  // never nearly overlap.
+  let bx0 = 0.2
+  let bx1 = 14.6
+  let cx = (bx0 + bx1) / 2
+  rect((bx0, 5.7), (bx1, 6.8), radius: 5pt, fill: vis(rgb("#e8eef9"), base), stroke: 1pt + vis(rgb("#1e3a8a"), base))
+  content((cx, 6.25), text(size: 18pt, fill: vis(black, base), raw("add dword ptr [rbp+0xf], esi")))
+  line((cx, 5.65), (cx, 4.95), ..arrow(calc-on))
 
   // calc
-  rect((bx0, 3.8), (bx1, 4.9), radius: 5pt, fill: rgb("#0f172a"), stroke: none)
-  content((cx, 4.35), text(size: 18pt, fill: white, raw("calc = Add33([rbp+0xf], esi)")))
+  rect((bx0, 3.8), (bx1, 4.9), radius: 5pt, fill: vis(rgb("#0f172a"), calc-on), stroke: none)
+  content((cx, 4.35), text(size: 18pt, fill: vis(white, calc-on), raw("calc = Add33([Add64(rbp,0xf)], esi)")))
 
   // flags
   let flags = (
@@ -726,13 +728,15 @@
     Automating code-reuse attacks has been an open problem for 15 years.
   ]
   #v(0.4em)
-  // One milestone appears per subslide, then the closing line
-  #only(1)[#previous-work-timeline(hidden: (1, 2, 3))]
-  #only(2)[#previous-work-timeline(hidden: (2, 3))]
-  #only(3)[#previous-work-timeline(hidden: (3,))]
-  #only("4-")[#previous-work-timeline()]
+  // Subslide 1 is the intro line and the empty timeline; then one
+  // milestone per subslide, then the closing line
+  #only(1)[#previous-work-timeline(hidden: (0, 1, 2, 3))]
+  #only(2)[#previous-work-timeline(hidden: (1, 2, 3))]
+  #only(3)[#previous-work-timeline(hidden: (2, 3))]
+  #only(4)[#previous-work-timeline(hidden: (3,))]
+  #only("5-")[#previous-work-timeline()]
 
-  #uncover("5-")[#align(center)[
+  #uncover("6-")[#align(center)[
     #text(size: 18pt)[
       Each generation widened coverage; *ropbot* is today's state of the art.
     ]
@@ -969,15 +973,14 @@
 #slide[
   #slide-title[Gadget Finder -- Ropper]
   #v(0.55em)
-  // 1-3: input, Ropper, output; 4-5: one configuration card each;
-  // 6: the closing box
+  // 1-3: input, Ropper, output; 4: the Ropper box; 5-6: one
+  // configuration card each
   #only(1)[#gadget-finder-diagram(step: 1)]
   #only(2)[#gadget-finder-diagram(step: 2)]
   #only("3-")[#gadget-finder-diagram()]
 
-
   #v(0.55em)
-  #uncover("6-")[#align(center)[
+  #uncover("4-")[#align(center)[
     #block(width: 86%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.6em)[
       #text(size: 18pt)[
         Ropper already supports the relevant architectures and is not a
@@ -997,8 +1000,8 @@
   )
   #align(center, block(width: 86%, grid(
     columns: (1fr, 1fr), column-gutter: 0.8em,
-    uncover("4-", config-card[≤ 5 instructions][per gadget]),
-    uncover("5-", config-card[ROP · JOP · COP][all gadget types]),
+    uncover("5-", config-card[≤ 5 instructions][per gadget]),
+    uncover("6-", config-card[ROP · JOP · COP][all gadget types]),
   )))
 ]
 
@@ -1143,20 +1146,17 @@ rsp = Add64(rsp,0x8)"))),
   ]
 
   #v(1fr)
-  // Subslide 1: instruction and calc; 2-5: one flag per click;
-  // 6: the Add33 note and the closing line
-  #only(1)[#calc-flags-diagram(n-flags: 0, callout: false)]
-  #only(2)[#calc-flags-diagram(n-flags: 1, callout: false)]
-  #only(3)[#calc-flags-diagram(n-flags: 2, callout: false)]
-  #only(4)[#calc-flags-diagram(n-flags: 3, callout: false)]
-  #only(5)[#calc-flags-diagram(n-flags: 4, callout: false)]
-  #only("6-")[#calc-flags-diagram()]
+  // Subslide 1: intro line only; 2: instruction; 3: calc; 4-7: one flag
+  // per click; 8: the Add33 note
+  #only(1)[#calc-flags-diagram(base: false, calc-on: false, n-flags: 0, callout: false)]
+  #only(2)[#calc-flags-diagram(calc-on: false, n-flags: 0, callout: false)]
+  #only(3)[#calc-flags-diagram(n-flags: 0, callout: false)]
+  #only(4)[#calc-flags-diagram(n-flags: 1, callout: false)]
+  #only(5)[#calc-flags-diagram(n-flags: 2, callout: false)]
+  #only(6)[#calc-flags-diagram(n-flags: 3, callout: false)]
+  #only(7)[#calc-flags-diagram(n-flags: 4, callout: false)]
+  #only("8-")[#calc-flags-diagram()]
   #v(1fr)
-
-  #uncover("6-")[#align(center)[
-    Flags are ready for later gadgets, even if this one ignores them.
-  ]]
-  #v(0.4em)
 ]
 
 // Helper: grey code box
@@ -1293,12 +1293,6 @@ rsp = Add64(rsp,0x8)"))),
       [Memory operands],
       [$mono("[") a mono("]") <=> mono("[") a' mono("]")$ for any equivalent address $a'$],
     )
-  ]
-
-  #v(0.3em)
-  #pad(left: 0.5em)[
-    All rewrites are modulo $2^n$ for an $n$-bit operand. The Search Engine
-    matches up to *semantic equivalence*.
   ]
 ]
 
@@ -1450,7 +1444,6 @@ rsp = Add64(rsp,0x8)"))),
     ]
   ]
 
-  #pause
   #v(0.6em)
   #let point-card(label, detail, fill, stroke-c) = block(
     width: 100%,
@@ -1473,21 +1466,39 @@ rsp = Add64(rsp,0x8)"))),
     ("No syscall model", "and no finished payload"),
     ("Deliberately minimal", "algebraic simplification, query language and database"),
   )
-  #grid(
-    columns: (1fr, 1fr),
-    column-gutter: 1em,
-    align: top,
-    [
-      #text(size: 20pt, weight: "bold", fill: rgb("#1e40af"))[Contributions]
-      #v(0.3em)
-      #stack(dir: ttb, spacing: 0.45em, ..contrib.map(((t, d)) => point-card(t, d, rgb("#f0f9ff"), rgb("#bae6fd"))))
-    ],
-    [
-      #text(size: 20pt, weight: "bold", fill: rgb("#9a3412"))[Limitations]
-      #v(0.3em)
-      #stack(dir: ttb, spacing: 0.35em, ..limits.map(((t, d)) => point-card(t, d, rgb("#fff7ed"), rgb("#fed7aa"))))
-    ],
-  )
+  // Only the first `nc` contributions and `nl` limitations are shown; a
+  // column heading appears with its first card. Hidden parts keep their
+  // place, so nothing moves.
+  #let columns-view(nc, nl) = {
+    let shown(on, x) = if on { x } else { hide(x) }
+    grid(
+      columns: (1fr, 1fr),
+      column-gutter: 1em,
+      align: top,
+      [
+        #shown(nc > 0, text(size: 20pt, weight: "bold", fill: rgb("#1e40af"))[Contributions])
+        #v(0.3em)
+        #stack(dir: ttb, spacing: 0.45em, ..contrib.enumerate().map(((i, (t, d))) =>
+          shown(i < nc, point-card(t, d, rgb("#f0f9ff"), rgb("#bae6fd")))))
+      ],
+      [
+        #shown(nl > 0, text(size: 20pt, weight: "bold", fill: rgb("#9a3412"))[Limitations])
+        #v(0.3em)
+        #stack(dir: ttb, spacing: 0.35em, ..limits.enumerate().map(((i, (t, d))) =>
+          shown(i < nl, point-card(t, d, rgb("#fff7ed"), rgb("#fed7aa")))))
+      ],
+    )
+  }
+  // 1: intro line; 2-4: one contribution per click; 5-8: one limitation
+  // per click
+  #only(1)[#columns-view(0, 0)]
+  #only(2)[#columns-view(1, 0)]
+  #only(3)[#columns-view(2, 0)]
+  #only(4)[#columns-view(3, 0)]
+  #only(5)[#columns-view(3, 1)]
+  #only(6)[#columns-view(3, 2)]
+  #only(7)[#columns-view(3, 3)]
+  #only("8-")[#columns-view(3, 4)]
 ]
 
 // Slide 22: Conclusion -- Future Work

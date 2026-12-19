@@ -30,6 +30,13 @@
 
 #set text(font: "Lato", size: 18pt)
 
+// Review notes: visible in the PDF; set `show-todos` to false to hide them all
+#let show-todos = true
+#let todo(body) = if show-todos {
+  box(fill: rgb("#dc2626"), inset: (x: 0.4em), outset: (y: 0.25em), radius: 3pt,
+    text(size: 12pt, weight: "bold", fill: white)[TODO: #body])
+}
+
 // Corrected slide-title function
 #let slide-title(title) = block(
   width: 100%,
@@ -703,7 +710,7 @@
         #text(size: 14pt, fill: luma(45%))[
           CVE records published per year (NVD; 2026 data through 18 October).
 
-          The hatched bar is a partial year.
+          The hatched bar is a partial year. #todo[drop this line]
         ]
       ],
       stack(
@@ -718,6 +725,17 @@
   #only(2)[#bugs-grid(hidden: (1, 2))]
   #only(3)[#bugs-grid(hidden: (2,))]
   #only("4-")[#bugs-grid()]
+
+  #uncover("4-")[
+    #v(0.5em)
+    #todo[
+      add a final transition to slide 2: automating cybersecurity tasks has
+      been a common research theme for 2 decades now (CGC, AIxCC, and more).
+      More automation enables more secure systems. One such attempt is
+      automating offensive tasks, to find the absolute worst bugs first and
+      prioritize. There is a wealth of work in the area → previous work.
+    ]
+  ]
 ]
 
 // Slide 2: Motivation -- Previous Work
@@ -741,7 +759,27 @@
       Each generation widened coverage; *ropbot* is today's state of the art.
     ]
   ]]
+
+  #todo[
+    place Q in the wider AEG (automatic exploit generation) lineage: it starts
+    in 2008 with Brumley's APEG paper, followed by AEG, Q, Mayhem and more.
+    Q is the fork that explored ROP automation.
+  ]
 ]
+
+// Review placeholder for a new slide between 2 and 3; hidden with the todos
+#if show-todos {
+  slide[
+    #slide-title[New slide -- What These Tools Do]
+    #v(0.5em)
+    #todo[
+      add a slide here that gives a picture of what these tools do and
+      introduces the basic names: (1) gadget, (2) ASLR/DEP. Keep it
+      *extremely high-level*: don't get bogged down in definitions, the point
+      is just to make the talk complete.
+    ]
+  ]
+}
 
 // Slide 3: Motivation -- Limitations and Our Goal
 #slide[
@@ -814,7 +852,42 @@
     #box(fill: rgb("#0f172a"), inset: (x: 0.9em, y: 0.45em), radius: 4pt,
       text(size: 20pt, weight: "bold", fill: white)[Our goal: leave no gadget behind.])
   ]]
+
+  #todo[
+    split this slide into 2: (1) limitations of prior work (this slide), then
+    (2) introduce Sunacchi (next slide).
+  ]
 ]
+
+// Review placeholder for the second half of slide 3; hidden with the todos
+#if show-todos {
+  slide[
+    #slide-title[New slide -- Introducing Sunacchi]
+    #v(0.5em)
+    #todo[
+      introduce Sunacchi: an open-source, high-fidelity gadget detector,
+      flexible enough to add to workflows (queryable by users and other tools)
+      and to integrate into other systems. The goal is a juxtaposition with the
+      limitations of earlier work on the previous slide: closed source → open
+      source; UI/UX limits → flexible and queryable; gadgets left behind and
+      missing features → high-fidelity.
+    ]
+  ]
+}
+
+// Review placeholder for an agenda slide before the background; hidden with the todos
+#if show-todos {
+  slide[
+    #slide-title[New slide -- Agenda]
+    #v(0.5em)
+    #todo[
+      perhaps add the agenda as a separate slide, as the transition to the
+      background: "In the rest of the talk, I'll give a bit more on
+      the fundamentals of ROP, then move on to the architecture and how
+      Sunacchi works, experimental results, and end with future work."
+    ]
+  ]
+}
 
 // Slide 4: Background -- Gadgets and Code Reuse
 #slide[
@@ -914,6 +987,12 @@
   #only(2)[#box-row(stages, arrow: $arrow.r.long$, hidden: (1, 2), gutter: 6pt)]
   #only(3)[#box-row(stages, arrow: $arrow.r.long$, hidden: (2,), gutter: 6pt)]
   #only("4-")[#box-row(stages, arrow: $arrow.r.long$, gutter: 6pt)]
+
+  #v(0.5em)
+  #todo[
+    this slide and the next one ("From Binary to Results") overlap too much:
+    use one or the other.
+  ]
 ]
 
 // Slide 7: Architecture -- From Binary to Results
@@ -967,6 +1046,11 @@
     })
     ]
   ]
+
+  #todo[
+    overlaps too much with the previous slide ("Three Stages"): use one or the
+    other. Also, the binary is not shown as an entity in the diagram.
+  ]
 ]
 
 // Slide 8: Gadget Finder -- Ropper
@@ -1003,6 +1087,17 @@
     uncover("5-", config-card[≤ 5 instructions][per gadget]),
     uncover("6-", config-card[ROP · JOP · COP][all gadget types]),
   )))
+
+  #todo[
+    "≤ 5 instructions": is this a Sunacchi limitation? Why is it critical to
+    bring up here? Remove it (see the note on "RQ1: How Many Gadgets?").
+  ]
+
+  #todo[
+    the talk references several systems (Ropper, Valgrind, ropbot, ...): add
+    citations [1], [2], ... wherever they appear, and a references slide at
+    the end.
+  ]
 ]
 
 // Slide 9: Binary Lifter -- Overview
@@ -1015,6 +1110,14 @@
   #only(3)[#lifter-overview-diagram(hidden: (3,))]
   #only("4-")[#lifter-overview-diagram()]
   #v(1fr)
+  #todo[SVEX is referenced here but never defined: define it.]
+
+  #todo[
+    show the basic interface of the lifter first: it takes an address and a
+    sequence of bytes, and returns an optimized semantic representation that
+    lets the user do queries and other searches. Then show that the lifter
+    contains multiple sub-stages, which you'll be analyzing next.
+  ]
 ]
 
 // Slide 10: Binary Lifter -- A VEX IR Example
@@ -1157,6 +1260,7 @@ rsp = Add64(rsp,0x8)"))),
   #only(7)[#calc-flags-diagram(n-flags: 4, callout: false)]
   #only("8-")[#calc-flags-diagram()]
   #v(1fr)
+  #todo["SVEX makes EFLAGS explicit" may be a better phrasing here.]
 ]
 
 // Helper: grey code box
@@ -1337,6 +1441,11 @@ rsp = Add64(rsp,0x8)"))),
       - *RQ3:* How important are Sunacchi's optimizations?
     ]
   ]
+
+  #todo[
+    performance may be a good addition to the research questions: how quick is
+    the indexing, and how quick are the queries?
+  ]
 ]
 
 // Slide 18: Evaluation -- RQ1: How Many Gadgets?
@@ -1372,6 +1481,17 @@ rsp = Add64(rsp,0x8)"))),
   #v(0.4em)
   Such a small number of statements means the Search Engine does not spend
   much time on gadgets that do not match.
+
+  #todo[
+    remove the "at most 5 instructions per gadget" reference, here and
+    everywhere else in the slides. It is an implementation detail and distracts
+    the audience. If they ask you, you have an immediate answer.
+  ]
+
+  #todo[
+    "does not spend much time": you never give any numbers on Sunacchi's
+    performance. How quick is the indexing, and then how quick are the queries?
+  ]
 ]
 
 // Slide 19: Evaluation -- RQ2: Comparison to ropbot
@@ -1422,6 +1542,18 @@ rsp = Add64(rsp,0x8)"))),
     they remove 53.6%. *Algebraic simplification* alone removes 0%: copy
     propagation and dead-code elimination together expose the patterns it
     simplifies, and it then removes the last few statements.
+  ]
+
+  #todo[
+    "ablation study" may be a more appropriate term than "role of
+    optimizations", but what you have is good too.
+  ]
+
+  #todo[
+    algebraic simplifications probably shrink the expressions in your SVEX, but
+    they get no credit for it here. This is probably an experiment we have to
+    improve upon: perhaps report the "program size" of each SVEX program, since
+    that includes both statements and expressions?
   ]
 ]
 
@@ -1499,6 +1631,12 @@ rsp = Add64(rsp,0x8)"))),
   #only(6)[#columns-view(3, 2)]
   #only(7)[#columns-view(3, 3)]
   #only("8-")[#columns-view(3, 4)]
+
+  #todo[
+    on top of what you have, include again the basic features that motivated
+    the original research: open-source, flexible, queryable, etc. Link them to
+    SVEX / Semantic search, so that you prove your initial points.
+  ]
 ]
 
 // Slide 22: Conclusion -- Future Work

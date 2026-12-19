@@ -31,7 +31,7 @@
 #set text(font: "Lato", size: 18pt)
 
 // Review notes: visible in the PDF; set `show-todos` to false to hide them all
-#let show-todos = false 
+#let show-todos = true
 #let todo(body) = if show-todos {
   box(fill: rgb("#dc2626"), inset: (x: 0.4em), outset: (y: 0.25em), radius: 3pt,
     text(size: 12pt, weight: "bold", fill: white)[TODO: #body])
@@ -993,6 +993,12 @@
       Automating *code reuse* is one such effort, with a lot of prior work →
     ]
   ]]
+
+  #todo[
+    I would remove the animations here and show the whole slide at once: you
+    don't want to spend too much time on it, and even if you miss something you
+    can always come back to it.
+  ]
 ]
 
 // Slide 3: Motivation -- Previous Work
@@ -1022,6 +1028,17 @@
       Each generation widened coverage; *ropbot* is today's state of the art.
     ]
   ]]
+
+  #todo[
+    same as the previous slide: I would remove the animations and show
+    everything at once, so you can move through it quickly.
+  ]
+
+  #todo[
+    you could also add Hovav Shacham's work, "The Geometry of Innocent Flesh on
+    the Bone" (CCS 2007): some of the first work on ROP, and it predates
+    everything on this slide. Add it to the references too.
+  ]
 ]
 
 // Slide 4: Motivation -- What These Tools Do
@@ -1039,6 +1056,10 @@
       These tools automate the last two steps: *find gadgets*, then *chain them*.
     ]
   ]]
+
+  #todo[
+    I would also remove the animation here and show the whole pipeline at once.
+  ]
   #v(1fr)
 ]
 
@@ -1129,6 +1150,18 @@
       text(size: 20pt, weight: "bold", fill: white)[Our goal: leave no gadget behind.])
   ]]
 
+  #todo[
+    I would keep this slide to the limitations and end on an open question:
+    "can we do better?" (and then enters Sunacchi on the next slide).
+  ]
+
+  #todo[
+    I would remove the "all the available gadgets" / "leave no gadget behind"
+    sentences, since they imply completeness (the phrase is also on slides 6
+    and 24). By the way, you will get the question "is Sunacchi sound or
+    complete?", so be ready!
+  ]
+
 ]
 
 // Slide 6: Motivation -- Introducing Sunacchi
@@ -1150,6 +1183,15 @@
   #uncover("5-")[#align(center,
     box(fill: rgb("#0f172a"), inset: (x: 0.9em, y: 0.45em), radius: 4pt,
       text(size: 20pt, weight: "bold", fill: white)[Sunacchi: built to leave no gadget behind.]))]
+
+  #todo[
+    I would drop the animation here too and show everything at once.
+  ]
+
+  #todo[
+    on the "Sunacchi: ..." punchline: why not use your thesis title? It may
+    work well here.
+  ]
 ]
 
 // Slide 7: Background -- Gadgets and Code Reuse
@@ -1895,6 +1937,11 @@ rsp = Add64(rsp,0x8)"))),
   #only(7)[#columns-view(4, 2)]
   #only(8)[#columns-view(4, 3)]
   #only("9-")[#columns-view(4, 4)]
+
+  #todo[
+    I would repeat your thesis title at the top here, in place of the current
+    line (I would avoid the "by what they do").
+  ]
 ]
 
 // Slide 25: Conclusion -- Future Work

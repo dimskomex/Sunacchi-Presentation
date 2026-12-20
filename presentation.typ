@@ -42,7 +42,7 @@
 #set text(font: "Lato", size: 18pt)
 
 // Review notes: visible in the PDF; set `show-todos` to false to hide them all
-#let show-todos = true
+#let show-todos = false
 // A TODO only leaves a marker; the page foreground (set up with the theme
 // above) draws the page's notes stacked over its bottom edge, so notes never
 // take space in the layout and never push a slide onto a new page.
@@ -814,7 +814,7 @@
     ("ZF", "low 32 bits = 0", rgb("#e0f2fe"), rgb("#0284c7")),
     ("SF", "bit 31 (sign)", rgb("#f3e8ff"), rgb("#9333ea")),
     ("OF", "signed overflow", rgb("#fee2e2"), rgb("#dc2626")),
-    ("CFout", "bit 32 (carry)", rgb("#dcfce7"), rgb("#16a34a")),
+    ("CF", "bit 32 (carry)", rgb("#dcfce7"), rgb("#16a34a")),
   )
   line((cx, 3.8), (cx, 3.2), stroke: wire(n-flags > 0))
   for (i, (name, cap, fill, stroke-c)) in flags.enumerate() {
@@ -1261,81 +1261,81 @@
   #v(1fr)
 ]
 
-// Slide 12: Binary Lifter -- A VEX IR Example
-#slide[
-  #slide-title[Binary Lifter -- A VEX IR Example]
-  #v(0.2em)
-  #pad(left: 0.5em)[
-    #only("1-")[
-      VEX is a powerful IR, already used by tools like ropbot #cite("ropbot") — but not
-      suitable for gadget analysis.
-    ]
-
-    #only("2-")[
-      Example: `push rax; pop rbx; ret`. Its VEX IR:
-    ]
-  ]
-
-  #v(0.1em)
-  #pad(left: 0.5em)[
-    #only(3)[
-      *push rax:* reads `rax`, decrements `rsp` by 8, stores `rax` at the new `rsp`.
-      #v(0.2em)
-      #ir-block((
-        ("IRSB {", none),
-        ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64 t3:Ity_I64", none),
-        ("   00 | ------ IMark(0x401000, 1, 0) ------", none),
-        ("   01 | t0 = GET:I64(rax)", "reg"),
-        ("   02 | t3 = GET:I64(rsp)", "sp"),
-        ("   03 | t2 = Sub64(t3,0x0000000000000008)", "sp"),
-        ("   04 | PUT(rsp) = t2", "sp"),
-        ("   05 | STle(t2) = t0", "mem"),
-        ("   NEXT: PUT(rip) = 0x0000000000401001; Ijk_Boring", "flow"),
-        ("}", none),
-      ))
-    ]
-
-    #only(4)[
-      *pop rbx:* loads a value from `rsp`, increments `rsp` by 8, writes the value to `rbx`.
-      #v(0.2em)
-      #ir-block((
-        ("IRSB {", none),
-        ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64", none),
-        ("   00 | ------ IMark(0x401001, 1, 0) ------", none),
-        ("   01 | t1 = GET:I64(rsp)", "sp"),
-        ("   02 | t0 = LDle:I64(t1)", "mem"),
-        ("   03 | t2 = Add64(t1,0x0000000000000008)", "sp"),
-        ("   04 | PUT(rsp) = t2", "sp"),
-        ("   05 | PUT(rbx) = t0", "reg"),
-        ("   NEXT: PUT(rip) = 0x0000000000401002; Ijk_Boring", "flow"),
-        ("}", none),
-      ))
-    ]
-
-    #only(5)[
-      *ret:* loads the return address from `rsp`, increments `rsp` by 8, jumps to the address.
-      #v(0.2em)
-      #ir-block((
-        ("IRSB {", none),
-        ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64 t3:Ity_I64", none),
-        ("   00 | ------ IMark(0x401002, 1, 0) ------", none),
-        ("   01 | t0 = GET:I64(rsp)", "sp"),
-        ("   02 | t1 = LDle:I64(t0)", "mem"),
-        ("   03 | t2 = Add64(t0,0x0000000000000008)", "sp"),
-        ("   04 | PUT(rsp) = t2", "sp"),
-        ("   05 | t3 = Sub64(t2,0x0000000000000080)", "abi"),
-        ("   06 | ====== AbiHint(0xt3, 128, t1) ======", "abi"),
-        ("   NEXT: PUT(rip) = t1; Ijk_Ret", "flow"),
-        ("}", none),
-      ))
-    ]
-
-    #only("3-")[
-      #v(0.3em)
-      #ir-legend
-    ]
-  ]
-]
+// // Slide 12: Binary Lifter -- A VEX IR Example
+// #slide[
+//   #slide-title[Binary Lifter -- A VEX IR Example]
+//   #v(0.2em)
+//   #pad(left: 0.5em)[
+//     #only("1-")[
+//       VEX is a powerful IR, already used by tools like ropbot #cite("ropbot") — but not
+//       suitable for gadget analysis.
+//     ]
+//
+//     #only("2-")[
+//       Example: `push rax; pop rbx; ret`. Its VEX IR:
+//     ]
+//   ]
+//
+//   #v(0.1em)
+//   #pad(left: 0.5em)[
+//     #only(3)[
+//       *push rax:* reads `rax`, decrements `rsp` by 8, stores `rax` at the new `rsp`.
+//       #v(0.2em)
+//       #ir-block((
+//         ("IRSB {", none),
+//         ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64 t3:Ity_I64", none),
+//         ("   00 | ------ IMark(0x401000, 1, 0) ------", none),
+//         ("   01 | t0 = GET:I64(rax)", "reg"),
+//         ("   02 | t3 = GET:I64(rsp)", "sp"),
+//         ("   03 | t2 = Sub64(t3,0x0000000000000008)", "sp"),
+//         ("   04 | PUT(rsp) = t2", "sp"),
+//         ("   05 | STle(t2) = t0", "mem"),
+//         ("   NEXT: PUT(rip) = 0x0000000000401001; Ijk_Boring", "flow"),
+//         ("}", none),
+//       ))
+//     ]
+//
+//     #only(4)[
+//       *pop rbx:* loads a value from `rsp`, increments `rsp` by 8, writes the value to `rbx`.
+//       #v(0.2em)
+//       #ir-block((
+//         ("IRSB {", none),
+//         ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64", none),
+//         ("   00 | ------ IMark(0x401001, 1, 0) ------", none),
+//         ("   01 | t1 = GET:I64(rsp)", "sp"),
+//         ("   02 | t0 = LDle:I64(t1)", "mem"),
+//         ("   03 | t2 = Add64(t1,0x0000000000000008)", "sp"),
+//         ("   04 | PUT(rsp) = t2", "sp"),
+//         ("   05 | PUT(rbx) = t0", "reg"),
+//         ("   NEXT: PUT(rip) = 0x0000000000401002; Ijk_Boring", "flow"),
+//         ("}", none),
+//       ))
+//     ]
+//
+//     #only(5)[
+//       *ret:* loads the return address from `rsp`, increments `rsp` by 8, jumps to the address.
+//       #v(0.2em)
+//       #ir-block((
+//         ("IRSB {", none),
+//         ("   t0:Ity_I64 t1:Ity_I64 t2:Ity_I64 t3:Ity_I64", none),
+//         ("   00 | ------ IMark(0x401002, 1, 0) ------", none),
+//         ("   01 | t0 = GET:I64(rsp)", "sp"),
+//         ("   02 | t1 = LDle:I64(t0)", "mem"),
+//         ("   03 | t2 = Add64(t0,0x0000000000000008)", "sp"),
+//         ("   04 | PUT(rsp) = t2", "sp"),
+//         ("   05 | t3 = Sub64(t2,0x0000000000000080)", "abi"),
+//         ("   06 | ====== AbiHint(0xt3, 128, t1) ======", "abi"),
+//         ("   NEXT: PUT(rip) = t1; Ijk_Ret", "flow"),
+//         ("}", none),
+//       ))
+//     ]
+//
+//     #only("3-")[
+//       #v(0.3em)
+//       #ir-legend
+//     ]
+//   ]
+// ]
 
 // Slide 13: Binary Lifter -- From Assembly to Meaning
 #slide[
@@ -1472,76 +1472,27 @@ rsp = Add64(rsp,0x8)"))),
 // Slide 17: Search Engine -- Equivalent Instructions
 #slide[
   #slide-title[Search Engine -- Equivalent Instructions]
-  #v(0.15em)
-
-  #pad(left: 0.3em)[
-    #text(size: 18pt)[
-      Goal: flip the `is_admin` byte. `rax` points `0x77` bytes after it, and `cl = 1`.
-    ]
-  ]
-
-  #v(0.25em)
-  #align(center)[
-    #block(width: 78%, fill: rgb("#e8eef9"), stroke: rgb("#1e3a8a"), radius: 5pt, inset: 0.4em)[
-      #text(size: 18pt)[
-        #text(weight: "bold", fill: rgb("#1e3a8a"))[query typed:] #h(0.5em)
-        #raw("i [rax - 0x77] = [rax - 0x77] + cl")
-      ]
-    ]
-  ]
-
-  // Order: query, then no result, then how the gadget is stored, then the fix
-  #pause
-  #align(center)[#text(size: 14pt, fill: rgb("#334155"))[$arrow.b$]]
-  #v(0.15em)
-  #align(center)[
-    #block(width: 90%, fill: rgb("#fef2f2"), stroke: rgb("#dc2626"), radius: 5pt, inset: 0.4em)[
-      #text(size: 18pt)[
-        *No result* — yet Ropper finds `add byte ptr [rax - 0x77], cl; ret`.
-      ]
-    ]
-  ]
-
-  #pause
-  #v(0.3em)
-  #align(center)[
-    #block(width: 97%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 5pt, inset: 0.35em)[
-      #text(size: 16pt)[
-        #text(weight: "bold", fill: luma(40%))[stored in the db:] #h(0.4em)
-        #raw("[Add64(rax,0xffffffffffffff89)] = Add8([Add64(rax,0xffffffffffffff89)],64to8(rcx))")
-      ]
-    ]
-  ]
-
-  #pause
-  #v(0.3em)
-  #align(center)[
-    #block(width: 94%, fill: rgb("#fff7ed"), stroke: rgb("#fb923c"), radius: 5pt, inset: 0.45em)[
-      #text(size: 18pt)[
-        VEX wrote `rax - 0x77` as `rax + 0xffffffffffffff89` (mod $2^64$). \
-        *Fix:* also try equivalent forms of every statement in the lists.
-      ]
-    ]
-  ]
-]
-
-// Slide 18: Search Engine -- Equivalence Rules
-#slide[
-  #slide-title[Search Engine -- Equivalence Rules]
   #v(0.2em)
 
-  #pad(left: 0.5em)[
-    The Search Engine applies these rules before matching a statement:
+  // 1: the instruction and how it is stored; 2: the rules;
+  // 3: the two rules that let a query on rax - 0x77 match it, highlighted
+  #align(center)[
+    #block(width: 97%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 5pt, inset: 0.5em)[
+      #set text(size: 17pt)
+      #set par(spacing: 0.6em)
+      #text(weight: "bold", fill: rgb("#1e3a8a"))[instruction:] #h(0.3em)
+      #raw("add byte ptr [rax - 0x77], cl")
+
+      #text(weight: "bold", fill: luma(40%))[stored in the db:] #h(0.3em)
+      #text(size: 15pt)[#raw("[Add64(rax,0xffffffffffffff89)] = Add8([Add64(rax,0xffffffffffffff89)],64to8(rcx))")]
+    ]
   ]
 
-  #v(0.2em)
-  // 1: the rules; 2: the is_admin query from the previous slide again, now
-  // with a result, and the two rules that made it match highlighted
   #let rules-table(hl: false) = pad(x: 0.5em)[
-    #set text(size: 18pt)
+    #set text(size: 17pt)
     #table(
       columns: (0.30fr, 0.70fr),
-      inset: (x: 0.45em, y: 7pt),
+      inset: (x: 0.45em, y: 6pt),
       stroke: 0.7pt + black,
       align: left + horizon,
       fill: (_, y) => if hl and y in (3, 5) { rgb("#ffedd5") },
@@ -1553,24 +1504,21 @@ rsp = Add64(rsp,0x8)"))),
       [Subtraction with a constant],
       [$mono("Sub")_n (a, k) <=> mono("Add")_n (a, 2^n - k)$],
       [Nested sub-expressions],
-      [the same rewrites apply to each argument of any other operator
-       (casts, bitwise operators, ...) independently],
+      [the same rewrites, applied to each argument of any other operator],
       [Memory operands],
       [$mono("[") a mono("]") <=> mono("[") a' mono("]")$ for any equivalent address $a'$],
     )
   ]
-  #only(1)[#rules-table()]
-  #only("2-")[#rules-table(hl: true)]
 
   #v(0.3em)
-  #uncover("2-")[#align(center)[
-    #block(width: 94%, fill: rgb("#dcfce7"), stroke: rgb("#16a34a"), radius: 5pt, inset: 0.45em)[
-      #set text(size: 18pt)
-      #text(weight: "bold", fill: rgb("#166534"))[Same query, with the rules:] #h(0.4em)
-      #raw("i [rax - 0x77] = [rax - 0x77] + cl") $arrow.r$ *1 result* \
-      #raw("0x0136d8 add byte ptr [rax - 0x77], cl; ret")
-    ]
+  #uncover("2-")[#pad(left: 0.5em)[
+    To find it, the Search Engine also matches the equivalent forms:
   ]]
+  #v(0.1em)
+  // hidden copy on step 1 keeps the layout from jumping
+  #only(1)[#hide(rules-table())]
+  #only(2)[#rules-table()]
+  #only("3-")[#rules-table(hl: true)]
 ]
 
 // Helper: simple bar chart drawn with CeTZ.

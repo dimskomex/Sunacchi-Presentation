@@ -2,6 +2,17 @@
 #import "@preview/cetz:0.4.2": canvas, draw
 #import themes.simple: *
 
+// Draws the TODO notes of the current page over its bottom edge (see `todo`)
+#let todo-overlay = context {
+  let notes = query(<todo-note>).filter(m => m.location().page() == here().page())
+  if notes.len() > 0 {
+    place(bottom + left, dx: 0.78cm, dy: -1.25cm, block(width: page.width - 1.56cm,
+      stack(dir: ttb, spacing: 3pt, ..notes.map(m => block(width: 100%,
+        fill: rgb("#dc2626"), inset: (x: 0.4em, y: 0.25em), radius: 3pt,
+        text(font: "Lato", size: 12pt, weight: "bold", fill: white)[TODO: #m.value])))))
+  }
+}
+
 #show: simple-theme.with(
   aspect-ratio: "16-9",
   header: none,
@@ -9,7 +20,7 @@
   footer-right: none,
   slide-counter: none,
   // Smaller top/bottom margins than the theme's 2em, so content has room
-  config-page(margin: (top: 0.45cm, bottom: 1.1cm, x: 0.78cm)),
+  config-page(margin: (top: 0.45cm, bottom: 1.1cm, x: 0.78cm), foreground: todo-overlay),
   footer: (self) => {
     block(
       width: 100%,
@@ -32,10 +43,10 @@
 
 // Review notes: visible in the PDF; set `show-todos` to false to hide them all
 #let show-todos = true
-#let todo(body) = if show-todos {
-  box(fill: rgb("#dc2626"), inset: (x: 0.4em), outset: (y: 0.25em), radius: 3pt,
-    text(size: 12pt, weight: "bold", fill: white)[TODO: #body])
-}
+// A TODO only leaves a marker; the page foreground (set up with the theme
+// above) draws the page's notes stacked over its bottom edge, so notes never
+// take space in the layout and never push a slide onto a new page.
+#let todo(body) = if show-todos [#metadata(body)<todo-note>]
 
 // References, numbered in order of first appearance in the talk.
 // `cite("key")` prints the number as a small grey [n]; the References slide
@@ -44,6 +55,7 @@
   ("nvd", [NIST. National Vulnerability Database. #raw("nvd.nist.gov").]),
   ("cgc", [DARPA. Cyber Grand Challenge, 2014–2016.]),
   ("aixcc", [DARPA. AI Cyber Challenge (AIxCC), 2023–2025.]),
+  ("shacham", [H. Shacham. The Geometry of Innocent Flesh on the Bone: Return-into-libc without Function Calls (on the x86). ACM CCS 2007.]),
   ("apeg", [D. Brumley, P. Poosankam, D. Song, J. Zheng. Automatic Patch-Based Exploit Generation is Possible. IEEE S&P 2008.]),
   ("aeg", [T. Avgerinos, S. K. Cha, B. L. T. Hao, D. Brumley. AEG: Automatic Exploit Generation. NDSS 2011.]),
   ("mayhem", [S. K. Cha, T. Avgerinos, A. Rebert, D. Brumley. Unleashing Mayhem on Binary Code. IEEE S&P 2012.]),
@@ -55,10 +67,10 @@
   ("valgrind", [N. Nethercote, J. Seward. Valgrind: A Framework for Heavyweight Dynamic Binary Instrumentation. PLDI 2007.]),
   ("angr", [Y. Shoshitaishvili et al. SoK: (State of) The Art of War: Offensive Techniques in Binary Analysis. IEEE S&P 2016.]),
 )
-#let cite(key) = {
+#let cite(key, size: 14pt) = {
   let i = references.position(((k, _)) => k == key)
   assert(i != none, message: "unknown reference: " + key)
-  text(size: 14pt, weight: "regular", fill: luma(45%))[\[#(i + 1)\]]
+  text(size: size, weight: "regular", fill: luma(45%))[\[#(i + 1)\]]
 }
 
 // Corrected slide-title function
@@ -440,7 +452,7 @@
     shown(1, limit-card(..limits.at(1))), shown(1, arrow),
     shown(1, answer-card[Flexible and queryable][an interactive shell: describe a gadget, get the matches]),
     shown(2, limit-card(..limits.at(2))), shown(2, arrow),
-    grid.cell(rowspan: 2, shown(2, answer-card[High fidelity][every gadget Ropper finds is lifted, with flags and full semantics in SVEX])),
+    grid.cell(rowspan: 2, shown(2, answer-card[High fidelity][every gadget Ropper #cite("ropper") finds is lifted, with flags and full semantics])),
     shown(3, limit-card(..limits.at(3))), shown(3, arrow),
   )
 }
@@ -514,7 +526,10 @@
 
 // Threat model as three equal-height panels: given inputs, target
 // assumptions, Sunacchi output; an out-of-scope banner underneath.
-#let threat-model-diagram() = layout(size => {
+// `hidden`: indices to hide (0-2 the panels, each with the arrow before it;
+// 3 the banner); hidden parts keep their place.
+#let threat-model-diagram(hidden: ()) = layout(size => {
+  let shown(i, x) = if i in hidden { hide(x) } else { x }
   let arrow = text(size: 24pt, fill: rgb("#334155"))[$arrow.r$]
   let aw = measure(arrow).width
   let gap = 0.15cm
@@ -576,49 +591,18 @@
   let h = panels.enumerate().map(((i, p)) => measure(panel(p, pws.at(i), auto)).height).fold(0pt, calc.max)
   let cells = ()
   for (i, p) in panels.enumerate() {
-    if i > 0 { cells.push(align(center + horizon, arrow)) }
-    cells.push(panel(p, pws.at(i), h))
+    if i > 0 { cells.push(shown(i, align(center + horizon, arrow))) }
+    cells.push(shown(i, panel(p, pws.at(i), h)))
   }
   grid(columns: (pws.at(0), aw, pws.at(1), aw, pws.at(2)), column-gutter: gap, ..cells)
 
   v(0.6em)
-  block(width: 100%, radius: 5pt, inset: 0.5em, fill: rgb("#f8fafc"),
+  shown(3, block(width: 100%, radius: 5pt, inset: 0.5em, fill: rgb("#f8fafc"),
     stroke: (paint: rgb("#94a3b8"), thickness: 0.8pt, dash: "dashed"),
     align(center, text(size: 18pt)[
       *Also out of scope:* building the chain from the gadgets
-    ]))
+    ])))
 })
-
-// Gadget finder interface: executable + config -> Ropper -> gadget list.
-// `step` 1: input; 2: adds Ropper; 3: adds the output. Hidden parts are
-// drawn transparent so nothing moves between steps.
-#let gadget-finder-diagram(step: 3) = align(center, scale(120%, reflow: false, canvas({
-  import draw: *
-  let vis(c, on) = if on { c } else { c.transparentize(100%) }
-  let arrow(on) = (mark: (end: "stealth", fill: vis(rgb("#334155"), on)), stroke: 1.1pt + vis(rgb("#334155"), on))
-  let s2 = step >= 2
-  let s3 = step >= 3
-
-  // input
-  rect((0.2, 1.7), (5.8, 3.9), radius: 5pt, fill: rgb("#e8eef9"), stroke: 1pt + rgb("#1e3a8a"))
-  content((3.0, 3.18), text(size: 15pt, weight: "bold")[Executable + Config])
-  content((3.0, 2.55), text(size: 12pt, fill: luma(45%))[target binary + parameters])
-
-  line((6.0, 2.8), (7.3, 2.8), ..arrow(s2))
-
-  // Ropper
-  rect((7.5, 1.2), (13.9, 4.4), radius: 5pt, fill: vis(rgb("#0f172a"), s2), stroke: 1pt + vis(rgb("#0f172a"), s2))
-  content((10.7, 3.1), text(size: 18pt, weight: "bold", fill: vis(white, s2))[Ropper])
-  content((10.7, 2.5), text(size: 12pt, fill: vis(luma(85%), s2))[gadget finder])
-
-  line((14.1, 2.8), (15.5, 2.8), ..arrow(s3))
-
-  // output
-  rect((15.7, 1.7), (22.6, 3.9), radius: 5pt, fill: vis(rgb("#f8fafc"), s3), stroke: 1pt + vis(rgb("#cbd5e1"), s3))
-  content((16.05, 3.45), text(size: 12pt, weight: "bold", fill: vis(luma(40%), s3))[list of (address, assembly)], anchor: "west")
-  content((16.05, 2.82), text(size: 12pt, fill: vis(black, s3), raw("0x401000  pop rdi; ret")), anchor: "west")
-  content((16.05, 2.35), text(size: 12pt, fill: vis(black, s3), raw("0x401004  pop rsi; pop r15; ret")), anchor: "west")
-})))
 
 // Binary lifter overview as a four-stage pipeline of equal-height boxes.
 // Stages whose index is in `hidden` keep their place but are not shown.
@@ -969,36 +953,17 @@
     Automating security tasks has been a research theme for years.
   ]
   #v(0.4em)
-  // 1: intro line and empty timeline; 2-4: one milestone per click;
-  // 5-6: one takeaway box per click; 7: the hand-off to Previous Work
-  #only(1)[#automation-timeline(hidden: (0, 1, 2))]
-  #only(2)[#automation-timeline(hidden: (1, 2))]
-  #only(3)[#automation-timeline(hidden: (2,))]
-  #only("4-")[#automation-timeline()]
+  // shown all at once; the timeline sits in the middle of the free space
+  #v(1fr)
+  #automation-timeline()
 
-  #v(0.6em)
-  #let takeaway(body, fill, stroke-c) = block(
-    width: 100%, height: 1.9cm, fill: fill, stroke: stroke-c, radius: 6pt, inset: 0.6em,
-    align(center + horizon, text(size: 18pt, body)),
-  )
-  #grid(
-    columns: (1fr, 1fr), column-gutter: 0.8em,
-    uncover("5-", takeaway([More automation → *more secure systems*], rgb("#f8fafc"), rgb("#cbd5e1"))),
-    uncover("6-", takeaway([Automated *offensive* work finds the worst bugs first, so they are fixed first], rgb("#fff7ed"), rgb("#fb923c"))),
-  )
-
-  #v(0.6em)
-  #uncover("7-")[#align(center)[
-    #text(size: 18pt)[
+  #v(1fr)
+  #align(center)[
+    #text(size: 20pt)[
       Automating *code reuse* is one such effort, with a lot of prior work →
     ]
-  ]]
-
-  #todo[
-    I would remove the animations here and show the whole slide at once: you
-    don't want to spend too much time on it, and even if you miss something you
-    can always come back to it.
   ]
+  #v(0.5fr)
 ]
 
 // Slide 3: Motivation -- Previous Work
@@ -1006,59 +971,32 @@
   #slide-title[Motivation -- Previous Work]
   #v(0.3em)
   #text(size: 18pt, fill: luma(35%))[
-    Exploit generation has been automated since 2008; Q (2011) took it towards code reuse.
+    ROP appeared in 2007 #cite("shacham")\; Q (2011) brought it into automatic exploit generation.
   ]
   #v(0.4em)
-  // 1: intro line and empty lanes; 2-4: APEG, AEG, Mayhem; 5: the fork and
-  // Q; 6-8: MAJORCA, RiscyROP, ropbot; 9: the closing line
-  #only(1)[#aeg-lane(n: 0, fork: false)]
-  #only(2)[#aeg-lane(n: 1, fork: false)]
-  #only(3)[#aeg-lane(n: 2, fork: false)]
-  #only(4)[#aeg-lane(n: 3, fork: false)]
-  #only("5-")[#aeg-lane()]
+  // shown all at once: the AEG lane, the fork to Q, the ROP timeline
+  #aeg-lane()
   #v(0.25em)
-  #only("1-4")[#previous-work-timeline(hidden: (0, 1, 2, 3))]
-  #only(5)[#previous-work-timeline(hidden: (1, 2, 3))]
-  #only(6)[#previous-work-timeline(hidden: (2, 3))]
-  #only(7)[#previous-work-timeline(hidden: (3,))]
-  #only("8-")[#previous-work-timeline()]
+  #previous-work-timeline()
 
-  #uncover("9-")[#align(center)[
+  #align(center)[
     #text(size: 18pt)[
       Each generation widened coverage; *ropbot* is today's state of the art.
     ]
-  ]]
-
-  #todo[
-    same as the previous slide: I would remove the animations and show
-    everything at once, so you can move through it quickly.
-  ]
-
-  #todo[
-    you could also add Hovav Shacham's work, "The Geometry of Innocent Flesh on
-    the Bone" (CCS 2007): some of the first work on ROP, and it predates
-    everything on this slide. Add it to the references too.
   ]
 ]
 
 // Slide 4: Motivation -- What These Tools Do
 #slide[
   #slide-title[Motivation -- What These Tools Do]
-  // Centred vertically; one box per click, then the closing line
+  // Centred vertically; the whole pipeline and the closing line at once
   #v(1fr)
-  #only(1)[#tools-pipeline(hidden: (1, 2, 3))]
-  #only(2)[#tools-pipeline(hidden: (2, 3))]
-  #only(3)[#tools-pipeline(hidden: (3,))]
-  #only("4-")[#tools-pipeline()]
+  #tools-pipeline()
   #v(0.9em)
-  #uncover("5-")[#align(center)[
+  #align(center)[
     #text(size: 18pt)[
       These tools automate the last two steps: *find gadgets*, then *chain them*.
     ]
-  ]]
-
-  #todo[
-    I would also remove the animation here and show the whole pipeline at once.
   ]
   #v(1fr)
 ]
@@ -1078,9 +1016,9 @@
   ]
 }
 
-// Slide 5: Motivation -- Limitations and Our Goal
+// Slide 5: Motivation -- Limitations
 #slide[
-  #slide-title[Motivation -- Limitations and Our Goal]
+  #slide-title[Motivation -- Limitations]
   #v(0.2em)
 
   // The banner only (the dark background is clipped away), top right,
@@ -1097,13 +1035,13 @@
 
   #v(0.3em)
   #let limit-card(title, detail) = block(
-    width: 100%, height: 2.9cm,
+    width: 100%, height: 3.4cm,
     fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"),
     radius: 6pt, inset: 0.55em,
   )[
     #text(size: 18pt, weight: "bold")[#title]
     #v(0.1em)
-    #text(size: 14pt)[#detail]
+    #text(size: 16pt)[#detail]
   ]
   #let limits = (
     ("Closed source", "cannot be inspected or extended"),
@@ -1121,46 +1059,22 @@
     }),
   )
   // Subslide 1 is the banner, 2 adds the intro line; then one card per
-  // subslide, the orange box at 7 and the closing line at 8
+  // subslide, and the open question at 7
   #only("1-2")[#limit-row(hidden: (0, 1, 2, 3))]
   #only(3)[#limit-row(hidden: (1, 2, 3))]
   #only(4)[#limit-row(hidden: (2, 3))]
   #only(5)[#limit-row(hidden: (3,))]
   #only("6-")[#limit-row()]
 
-  #v(0.7em)
-  #uncover("7-")[#block(
-    width: 100%,
-    fill: rgb("#fff7ed"),
-    stroke: rgb("#fb923c"),
-    radius: 6pt,
-    inset: (x: 0.9em, y: 0.8em),
-  )[
-    #text(size: 18pt)[
-      If a tool does not try to exploit *all the available gadgets and
-      features*, an engineer cannot be sure whether their system is safe or not.
-    ]
-  ]]
-
-  #v(0.6em)
-  #uncover("8-")[#align(center)[
+  // ends on an open question; Sunacchi answers it on the next slide
+  #v(1fr)
+  #uncover("7-")[#align(center)[
     // weight instead of *...*: the theme colours strong text, which is hard
     // to read on the dark box
     #box(fill: rgb("#0f172a"), inset: (x: 0.9em, y: 0.45em), radius: 4pt,
-      text(size: 20pt, weight: "bold", fill: white)[Our goal: leave no gadget behind.])
+      text(size: 24pt, weight: "bold", fill: white)[Can we do better?])
   ]]
-
-  #todo[
-    I would keep this slide to the limitations and end on an open question:
-    "can we do better?" (and then enters Sunacchi on the next slide).
-  ]
-
-  #todo[
-    I would remove the "all the available gadgets" / "leave no gadget behind"
-    sentences, since they imply completeness (the phrase is also on slides 6
-    and 24). By the way, you will get the question "is Sunacchi sound or
-    complete?", so be ready!
-  ]
+  #v(1fr)
 
 ]
 
@@ -1172,31 +1086,19 @@
     An open-source, high-fidelity gadget detector you can query.
   ]
   #v(0.5em)
-  // 1: tagline; 2-4: one answer per click (the last two limitations share
-  // one answer); 5: the closing line
-  #only(1)[#limits-to-answers(n: 0)]
-  #only(2)[#limits-to-answers(n: 1)]
-  #only(3)[#limits-to-answers(n: 2)]
-  #only("4-")[#limits-to-answers()]
+  // shown all at once; the last two limitations share one answer
+  #limits-to-answers()
 
+  // the punchline is the thesis title
   #v(0.7em)
-  #uncover("5-")[#align(center,
+  #align(center,
     box(fill: rgb("#0f172a"), inset: (x: 0.9em, y: 0.45em), radius: 4pt,
-      text(size: 20pt, weight: "bold", fill: white)[Sunacchi: built to leave no gadget behind.]))]
-
-  #todo[
-    I would drop the animation here too and show everything at once.
-  ]
-
-  #todo[
-    on the "Sunacchi: ..." punchline: why not use your thesis title? It may
-    work well here.
-  ]
+      text(size: 20pt, weight: "bold", fill: white)[Sunacchi: A Code-Reuse Gadget Search Engine]))
 ]
 
-// Slide 7: Background -- Gadgets and Code Reuse
+// Slide 7: Background and Terminology
 #slide[
-  #slide-title[Background -- Gadgets and Code Reuse]
+  #slide-title[Background and Terminology]
   #v(0.3em)
   #gadget-chain-diagram()
 
@@ -1222,13 +1124,15 @@
     ]),
   ), gutter: 10pt)
 
+  // the terms the rest of the talk uses without explaining them again (the
+  // diagram above already defines "gadget")
   #pause
   #v(0.3em)
-  #align(center)[
-    #text(size: 18pt)[
-      *Sunacchi* automates finding gadgets and searching them by meaning.
-    ]
-  ]
+  #pad(left: 0.5em, text(size: 18pt, list(spacing: 0.35em,
+    [*IR*: a language in the middle of two
+     others, e.g. LLVM IR between C~and~assembly.],
+    [*Lifting*: translating machine code up into an IR.],
+  )))
 ]
 
 
@@ -1257,11 +1161,11 @@
       let arrow = (mark: (end: "stealth", fill: black), stroke: 1pt)
       // the database: what the lifter writes and the search engine reads
       let db-box = box(
-        width: 4.7cm, height: 1.2cm, radius: 2pt, fill: rgb("#e0f2fe"),
+        width: 5.1cm, height: 1.2cm, radius: 2pt, fill: rgb("#e0f2fe"),
         stroke: 0.8pt + rgb("#0284c7"),
         align(center + horizon, text(size: 10pt)[
           #text(weight: "bold")[database] \
-          \[(address, assembly, SVEX)\]
+          \[(address, assembly, SVEX IR)\]
         ]),
       )
 
@@ -1273,7 +1177,9 @@
 
       // top row: binary -> finder -> lifter -> database
       content((0, 1.75), data-box[executable \ + config], name: "exin")
-      content((0, 0), stage-box[Gadget Finder], name: "finder")
+      // the Gadget Finder is Ropper, used unchanged
+      content((0, 0), stage-box[Gadget Finder \
+        #text(size: 10pt, weight: "regular", fill: luma(30%))[Ropper #cite("ropper", size: 9pt)]], name: "finder")
       content((6.6, 0), stage-box[Binary Lifter], name: "lifter")
       content((11.85, 0), db-box, name: "db")
       line("exin.south", "finder.north", ..arrow)
@@ -1315,39 +1221,7 @@
   ]
 ]
 
-// Slide 10: Gadget Finder -- Ropper
-#slide[
-  #slide-title[Gadget Finder -- Ropper]
-  #v(0.55em)
-  // 1-3: input, Ropper, output; 4: the Ropper box; 5: the gadget-types card
-  #only(1)[#gadget-finder-diagram(step: 1)]
-  #only(2)[#gadget-finder-diagram(step: 2)]
-  #only("3-")[#gadget-finder-diagram()]
-
-  #v(0.55em)
-  #uncover("4-")[#align(center)[
-    #block(width: 86%, fill: rgb("#f8fafc"), stroke: rgb("#cbd5e1"), radius: 6pt, inset: 0.6em)[
-      #text(size: 18pt)[
-        Ropper #cite("ropper") already supports the relevant architectures and is not a
-        bottleneck, so we leave it unchanged.
-      ]
-    ]
-  ]]
-
-  // How we configure Ropper
-  #v(0.7em)
-  #let config-card(big, caption) = block(
-    width: 100%, fill: rgb("#fff7ed"), stroke: rgb("#fb923c"), radius: 6pt, inset: 0.6em,
-    align(center)[
-      #text(size: 24pt, weight: "bold", fill: rgb("#c2410c"), big) \
-      #text(size: 16pt, fill: rgb("#7c2d12"), caption)
-    ],
-  )
-  #uncover("5-")[#align(center, block(width: 43%,
-    config-card[ROP · JOP · COP][all gadget types]))]
-]
-
-// Slide 11: Binary Lifter -- Interface
+// Slide 10: Binary Lifter -- Interface
 #slide[
   #slide-title[Binary Lifter -- Interface]
   // 1: the lifter; 2: its input; 3: its output; 4: what SVEX is
@@ -1365,7 +1239,7 @@
   #v(1fr)
 ]
 
-// Slide 12: Binary Lifter -- Inside
+// Slide 11: Binary Lifter -- Inside
 #slide[
   #slide-title[Binary Lifter -- Inside]
   #v(1fr)
@@ -1384,14 +1258,10 @@
     only(3, lifter-overview-diagram(hidden: (3,)))
     only("4-", lifter-overview-diagram())
   })
-  #v(0.8em)
-  #uncover("5-")[#align(center, text(size: 18pt)[
-    Next: each stage, on the same example.
-  ])]
   #v(1fr)
 ]
 
-// Slide 13: Binary Lifter -- A VEX IR Example
+// Slide 12: Binary Lifter -- A VEX IR Example
 #slide[
   #slide-title[Binary Lifter -- A VEX IR Example]
   #v(0.2em)
@@ -1467,7 +1337,7 @@
   ]
 ]
 
-// Slide 14: Binary Lifter -- From Assembly to Meaning
+// Slide 13: Binary Lifter -- From Assembly to Meaning
 #slide[
   #slide-title[Binary Lifter -- From Assembly to Meaning]
   #v(0.2em)
@@ -1511,7 +1381,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 15: Binary Lifter -- calc for Flags
+// Slide 14: Binary Lifter -- calc for Flags
 #slide[
   #slide-title[Binary Lifter -- `calc` for Flags]
   #v(0.3em)
@@ -1541,7 +1411,7 @@ rsp = Add64(rsp,0x8)"))),
   text(size: size, if numbered { svex(code) } else { raw(block: true, code) }),
 )
 
-// Slide 16: Search Engine -- Include and Exclude Lists
+// Slide 15: Search Engine -- Include and Exclude Lists
 #slide[
   #slide-title[Search Engine -- Include and Exclude Lists]
   // Centred vertically; one box per subslide, then the formula
@@ -1579,7 +1449,7 @@ rsp = Add64(rsp,0x8)"))),
   #v(1fr)
 ]
 
-// Slide 17: Search Engine -- From Queries to SVEX
+// Slide 16: Search Engine -- From Queries to SVEX
 #slide[
   #slide-title[Search Engine -- From Queries to SVEX]
   #v(0.45em)
@@ -1599,7 +1469,7 @@ rsp = Add64(rsp,0x8)"))),
   ]]
 ]
 
-// Slide 18: Search Engine -- Equivalent Instructions
+// Slide 17: Search Engine -- Equivalent Instructions
 #slide[
   #slide-title[Search Engine -- Equivalent Instructions]
   #v(0.15em)
@@ -1655,7 +1525,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 19: Search Engine -- Equivalence Rules
+// Slide 18: Search Engine -- Equivalence Rules
 #slide[
   #slide-title[Search Engine -- Equivalence Rules]
   #v(0.2em)
@@ -1724,7 +1594,7 @@ rsp = Add64(rsp,0x8)"))),
   }
 })
 
-// Slide 20: Evaluation -- Dataset and Research Questions
+// Slide 19: Evaluation -- Dataset and Research Questions
 #slide[
   #slide-title[Evaluation -- Dataset and Research Questions]
   #v(0.2em)
@@ -1751,7 +1621,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 21: Evaluation -- RQ1: How Many Gadgets?
+// Slide 20: Evaluation -- RQ1: How Many Gadgets?
 #slide[
   #slide-title[Evaluation -- RQ1: How Many Gadgets?]
   #v(0.2em)
@@ -1791,7 +1661,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 22: Evaluation -- RQ2: Comparison to ropbot
+// Slide 21: Evaluation -- RQ2: Comparison to ropbot
 #slide[
   #slide-title[Evaluation -- RQ2: Comparison to ropbot]
   #v(0.2em)
@@ -1816,7 +1686,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 23: Evaluation -- RQ3: Ablation Study
+// Slide 22: Evaluation -- RQ3: Ablation Study
 #slide[
   #slide-title[Evaluation -- RQ3: Ablation Study]
   #v(0.2em)
@@ -1849,7 +1719,7 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Live demo (after slide 23, no page number)
+// Live demo (after slide 22, no page number)
 #focus-slide(background: rgb("#0f172a"))[
   #set text(fill: white)
   #text(size: 42pt, weight: "bold")[
@@ -1863,15 +1733,14 @@ rsp = Add64(rsp,0x8)"))),
   ]
 ]
 
-// Slide 24: Conclusion -- Contributions and Limitations
+// Slide 23: Conclusion -- Contributions and Limitations
 #slide[
   #slide-title[Conclusion -- Contributions and Limitations]
   #v(0.3em)
 
   #pad(left: 0.3em)[
-    #text(size: 18pt, fill: luma(35%))[
-      Sunacchi searches x86 instruction sequences by what they do, not by their syntax.
-    ]
+    // the thesis title again, as the summary of the talk
+    #text(size: 20pt, weight: "bold")[Sunacchi: A Code-Reuse Gadget Search Engine]
   ]
 
   #v(0.6em)
@@ -1895,8 +1764,8 @@ rsp = Add64(rsp,0x8)"))),
   // each contribution with the goal it proves (none: no tag)
   #let contrib = (
     ("SVEX", "gadget IR for registers, memory, flags and rip", "High fidelity"),
-    ("Semantic search", "describe a gadget by meaning, match up to equivalence", "Queryable"),
-    ("Coverage", "lifts 100% of Ropper's gadgets, 502% more than ropbot", "No gadget left behind"),
+    ("Gadget search", "describe the effect you need, match up to equivalence", "Flexible and queryable"),
+    ("Coverage", "lifts 100% of Ropper's gadgets, 502% more than ropbot", "High fidelity"),
     ("Open source", "the whole pipeline can be inspected and extended", "Open source"),
   )
   #let limits = (
@@ -1937,14 +1806,9 @@ rsp = Add64(rsp,0x8)"))),
   #only(7)[#columns-view(4, 2)]
   #only(8)[#columns-view(4, 3)]
   #only("9-")[#columns-view(4, 4)]
-
-  #todo[
-    I would repeat your thesis title at the top here, in place of the current
-    line (I would avoid the "by what they do").
-  ]
 ]
 
-// Slide 25: Conclusion -- Future Work
+// Slide 24: Conclusion -- Future Work
 #slide[
   #slide-title[Conclusion -- Future Work]
   // The row is centred vertically; one card appears per subslide
